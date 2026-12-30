@@ -108,6 +108,10 @@ desktop's next start.
   processor otherwise. Firefox decodes video on the GPU only in Arch.
 - The chosen distros run as long as the desktop does. Starting yet another one meanwhile
   takes the GPU from programs that are opened after that, until the desktop's next start.
+- While the desktop runs, a chosen distro's own time service is off: all distros share one
+  clock, which WSL keeps at Windows' time. If Windows' clock is a second or more wrong,
+  sound can still be distorted for up to a minute after such a distro starts. Setting
+  Windows' clock right avoids that.
 - Files copied in another distro's file manager can't be pasted in Windows. Text and
   images can.
 - Taking a distro out of the menu, or uninstalling Anytux, doesn't delete it.
