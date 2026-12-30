@@ -65,7 +65,7 @@ impl Dispatch<WlOutput, ()> for State {
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
-        if matches!(event, wl_output::Event::Name { name } if name == "winarny") {
+        if matches!(event, wl_output::Event::Name { name } if name == "anytux") {
             state.output = Some(output.clone());
         }
     }
@@ -143,7 +143,7 @@ impl Capture {
         let output = state
             .output
             .clone()
-            .context("the desktop has no output called winarny")?;
+            .context("the desktop has no output called anytux")?;
 
         let shot = manager.capture_output(1, &output, &qh, ());
         while !state.described && !state.failed {

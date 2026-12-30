@@ -5,19 +5,19 @@ Add-Type 'using System;using System.Text;using System.Runtime.InteropServices;pu
 [DllImport("user32.dll",CharSet=CharSet.Unicode)]public static extern IntPtr FindWindow(string c,string n);[DllImport("user32.dll")]public static extern IntPtr GetDlgItem(IntPtr w,int i);[DllImport("user32.dll",CharSet=CharSet.Unicode)]public static extern int GetWindowText(IntPtr w,StringBuilder s,int n);[DllImport("user32.dll")]public static extern bool PostMessage(IntPtr w,int m,IntPtr a,IntPtr b);[DllImport("user32.dll",CharSet=CharSet.Unicode)]public static extern IntPtr SendMessage(IntPtr w,int m,IntPtr a,string b);[DllImport("user32.dll")]public static extern bool PrintWindow(IntPtr w,IntPtr dc,int f);[DllImport("user32.dll")]public static extern bool GetWindowRect(IntPtr w,out R r);[DllImport("user32.dll")]public static extern bool IsIconic(IntPtr w);[DllImport("user32.dll")]public static extern IntPtr GetForegroundWindow();[DllImport("user32.dll")]public static extern bool SetProcessDPIAware();}'
 [void][L]::SetProcessDPIAware()
 function Find($c) { [L]::FindWindow($c, [NullString]::Value) }
-function Text($i) { $s = [Text.StringBuilder]::new(99); [void][L]::GetWindowText([L]::GetDlgItem((Find 'winarny-launcher'), $i), $s, 99); "$s" }
+function Text($i) { $s = [Text.StringBuilder]::new(99); [void][L]::GetWindowText([L]::GetDlgItem((Find 'anytux-launcher'), $i), $s, 99); "$s" }
 function Wait-For($test, $s = 25) { $w = [Diagnostics.Stopwatch]::StartNew(); while ($w.Elapsed.TotalSeconds -lt $s) { if (& $test) { return [math]::Round($w.Elapsed.TotalSeconds, 1) }; Start-Sleep -Milliseconds 50 }; 'NEVER' }
-function Shot($to) { Start-Sleep -Milliseconds 400; $r = New-Object L+R; $w = Find 'winarny-launcher'; [void][L]::GetWindowRect($w, [ref]$r); $b = [Drawing.Bitmap]::new($r.r - $r.l, $r.b - $r.t); $g = [Drawing.Graphics]::FromImage($b); $dc = $g.GetHdc(); [void][L]::PrintWindow($w, $dc, 2); $g.ReleaseHdc($dc); $b.Save("$PSScriptRoot\launcher-$to.png") }
+function Shot($to) { Start-Sleep -Milliseconds 400; $r = New-Object L+R; $w = Find 'anytux-launcher'; [void][L]::GetWindowRect($w, [ref]$r); $b = [Drawing.Bitmap]::new($r.r - $r.l, $r.b - $r.t); $g = [Drawing.Graphics]::FromImage($b); $dc = $g.GetHdc(); [void][L]::PrintWindow($w, $dc, 2); $g.ReleaseHdc($dc); $b.Save("$PSScriptRoot\launcher-$to.png") }
 # Without an entry in the Start menu, which install-test.ps1 tests.
-$p = Start-Process .\winarny.exe -PassThru -ArgumentList '--entry='
-"window after: $(Wait-For { (Find 'winarny-launcher') -ne 0 } 5) s; buttons: $(Text 1) | $(Text 10) | $(Text 11)"; Shot idle
-Start-Process .\winarny.exe -ArgumentList '--entry='; Start-Sleep 1; "launchers after a second start: $(@(Get-Process winarny).Count)"
-[void][L]::PostMessage((Find 'winarny-launcher'), 0x111, 1, 0); Start-Sleep -Milliseconds 300; "pressed: $(Text 1)"; Shot starting
-"desktop after: $(Wait-For { (Find 'winarny') -ne 0 }) s"; Start-Sleep 3
-"button: $(Text 1); launcher minimised: $([L]::IsIconic((Find 'winarny-launcher'))); desktop in front: $([L]::GetForegroundWindow() -eq (Find 'winarny'))"
-[void][L]::PostMessage((Find 'winarny'), 0x10, 0, 0)
-"ready again after: $(Wait-For { (Text 1) -eq 'Start desktop' }) s; minimised: $([L]::IsIconic((Find 'winarny-launcher')))"; Shot closed
-[void][L]::PostMessage((Find 'winarny-launcher'), 0x10, 0, 0); "launcher ended: $($p.WaitForExit(4000)), code $($p.ExitCode)"
+$p = Start-Process .\anytux.exe -PassThru -ArgumentList '--entry='
+"window after: $(Wait-For { (Find 'anytux-launcher') -ne 0 } 5) s; buttons: $(Text 1) | $(Text 10) | $(Text 11)"; Shot idle
+Start-Process .\anytux.exe -ArgumentList '--entry='; Start-Sleep 1; "launchers after a second start: $(@(Get-Process anytux).Count)"
+[void][L]::PostMessage((Find 'anytux-launcher'), 0x111, 1, 0); Start-Sleep -Milliseconds 300; "pressed: $(Text 1)"; Shot starting
+"desktop after: $(Wait-For { (Find 'anytux') -ne 0 }) s"; Start-Sleep 3
+"button: $(Text 1); launcher minimised: $([L]::IsIconic((Find 'anytux-launcher'))); desktop in front: $([L]::GetForegroundWindow() -eq (Find 'anytux'))"
+[void][L]::PostMessage((Find 'anytux'), 0x10, 0, 0)
+"ready again after: $(Wait-For { (Text 1) -eq 'Start desktop' }) s; minimised: $([L]::IsIconic((Find 'anytux-launcher')))"; Shot closed
+[void][L]::PostMessage((Find 'anytux-launcher'), 0x10, 0, 0); "launcher ended: $($p.WaitForExit(4000)), code $($p.ExitCode)"
 # A PC without WSL, played by a script in place of wsl.exe
 $d = New-Item -ItemType Directory "$PSScriptRoot\launcher-fake" -Force
 Set-Content "$d\wsl.cmd" @"
@@ -26,7 +26,7 @@ cd /d "%~dp0"
 echo %*>>calls.txt
 if "%~1"=="--version" if exist on (echo WSL-Version: 2.7.14.0& exit /b 0) else (echo WSL ist nicht installiert& exit /b 1)
 if "%~2"=="--no-distribution" (echo x>on& exit /b 0)
-if "%~1"=="--list" (echo NixOS& if exist arch echo winarny-arch
+if "%~1"=="--list" (echo NixOS& if exist arch echo anytux-arch
 exit /b 0)
 if "%~2"=="archlinux" if exist broken (echo Fehlercode: Wsl/InstallDistro/Service/RegisterDistro/CreateVm/HCS/HCS_E_HYPERV_NOT_INSTALLED& exit /b 1) else (echo x>arch& exit /b 0)
 if "%~6"=="getent" (echo a:x:1000:1000::/home/a:/bin/sh& exit /b 0)
@@ -38,24 +38,24 @@ echo arch=yes& echo encoder=yes& if exist done (echo missing=& echo user=a) else
 exit /b 0
 "@
 # With settings of its own, so that yours stay as they are.
-function Open-Fake { $before = $env:LOCALAPPDATA; $env:LOCALAPPDATA = "$d"; $script:p = Start-Process .\winarny.exe -PassThru -ArgumentList '--entry=', '--wsl', "`"$d\wsl.cmd`""; $env:LOCALAPPDATA = $before; [void](Wait-For { (Find 'winarny-launcher') -ne 0 } 5) }
+function Open-Fake { $before = $env:LOCALAPPDATA; $env:LOCALAPPDATA = "$d"; $script:p = Start-Process .\anytux.exe -PassThru -ArgumentList '--entry=', '--wsl', "`"$d\wsl.cmd`""; $env:LOCALAPPDATA = $before; [void](Wait-For { (Find 'anytux-launcher') -ne 0 } 5) }
 # The questions for a new Linux user.
-function Answer { $asked = Wait-For { (Find 'winarny-account') -ne 0 } 5; $w = Find 'winarny-account'; foreach ($i in 10, 11, 12) { [void][L]::SendMessage([L]::GetDlgItem($w, $i), 12, 0, 'tester') }; [void][L]::PostMessage($w, 0x111, 1, 0); "asked for a name and a password after $asked s" }
-function Close-Fake { [void][L]::PostMessage((Find 'winarny-launcher'), 0x10, 0, 0); [void]$p.WaitForExit(4000) }
+function Answer { $asked = Wait-For { (Find 'anytux-account') -ne 0 } 5; $w = Find 'anytux-account'; foreach ($i in 10, 11, 12) { [void][L]::SendMessage([L]::GetDlgItem($w, $i), 12, 0, 'tester') }; [void][L]::PostMessage($w, 0x111, 1, 0); "asked for a name and a password after $asked s" }
+function Close-Fake { [void][L]::PostMessage((Find 'anytux-launcher'), 0x10, 0, 0); [void]$p.WaitForExit(4000) }
 Set-Content "$d\broken" x; Open-Fake
 "without WSL: offers to install after $(Wait-For { (Text 1) -eq 'Install' } 8) s"; Shot lacking
-[void][L]::PostMessage((Find 'winarny-launcher'), 0x111, 1, 0); Answer
+[void][L]::PostMessage((Find 'anytux-launcher'), 0x111, 1, 0); Answer
 "virtualization is off: gave up after $(Wait-For { (Text 1) -eq 'Start desktop' } 15) s"; Shot failed; Close-Fake
 Remove-Item "$d\broken"; Open-Fake; [void](Wait-For { (Text 1) -eq 'Install' } 8)
-[void][L]::PostMessage((Find 'winarny-launcher'), 0x111, 1, 0); Answer; Start-Sleep 3; "installing: $(Text 1)"; Shot installing
+[void][L]::PostMessage((Find 'anytux-launcher'), 0x111, 1, 0); Answer; Start-Sleep 3; "installing: $(Text 1)"; Shot installing
 "installed after: $(Wait-For { (Text 1) -eq 'Start desktop' } 20) s"; Shot installed
-[void][L]::PostMessage((Find 'winarny-launcher'), 0x111, 22, 0); Start-Sleep 2; "updating: $(Text 1)"; Shot updating
+[void][L]::PostMessage((Find 'anytux-launcher'), 0x111, 22, 0); Start-Sleep 2; "updating: $(Text 1)"; Shot updating
 "updated after: $(Wait-For { (Text 1) -eq 'Start desktop' } 20) s"; Shot updated
 # The menu of distros: down past Arch to NixOS, which is installed, and Enter.
-$w = Find 'winarny-launcher'; "distros: $(Text 13)"; [void][L]::PostMessage($w, 0x111, 13, 0)
+$w = Find 'anytux-launcher'; "distros: $(Text 13)"; [void][L]::PostMessage($w, 0x111, 13, 0)
 "menu after: $(Wait-For { (Find '#32768') -ne 0 } 5) s"
 foreach ($key in 0x28, 0x28, 0x0d) { [void][L]::PostMessage($w, 0x100, $key, 0); Start-Sleep -Milliseconds 100 }
-"added after: $(Wait-For { (Text 13) -match 'NixOS' } 10) s; distros: $(Text 13); kept: $((Get-Content "$d\winarny\settings.txt") -match '^(distros|terminal)=' -join ' ')"; Close-Fake
+"added after: $(Wait-For { (Text 13) -match 'NixOS' } 10) s; distros: $(Text 13); kept: $((Get-Content "$d\anytux\settings.txt") -match '^(distros|terminal)=' -join ' ')"; Close-Fake
 'what was asked of wsl.exe:'; Get-Content "$d\calls.txt" | Group-Object | ForEach-Object { "  $($_.Count)x $($_.Name)" }
 Remove-Item $d -Recurse
 $a = 'idle', 'lacking', 'installing', 'failed', 'updating', 'updated' | ForEach-Object { [Drawing.Image]::FromFile("$PSScriptRoot\launcher-$_.png") }

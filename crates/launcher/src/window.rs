@@ -29,9 +29,9 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, SetFocus};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{HSTRING, PCWSTR, w};
 
-const CLASS: PCWSTR = w!("winarny-launcher");
+const CLASS: PCWSTR = w!("anytux-launcher");
 /// The desktop's own window.
-const DESKTOP: PCWSTR = w!("winarny");
+const DESKTOP: PCWSTR = w!("anytux");
 
 const START: usize = 1; // also what Enter presses
 const FULLSCREEN: usize = 10;
@@ -78,7 +78,7 @@ struct Launcher {
     account: HWND,
     distros: HWND,
     update: HWND,
-    /// Only there once a newer Winarny is found.
+    /// Only there once a newer Anytux is found.
     upgrade: HWND,
     releases: Releases,
     /// What a look for a newer one will find.
@@ -121,7 +121,7 @@ thread_local! {
 
 pub fn complain(what: &str) {
     // SAFETY: the texts live across the call.
-    unsafe { MessageBoxW(None, &HSTRING::from(what), w!("Winarny"), MB_ICONERROR) };
+    unsafe { MessageBoxW(None, &HSTRING::from(what), w!("Anytux"), MB_ICONERROR) };
 }
 
 impl Launcher {
@@ -147,7 +147,7 @@ impl Launcher {
             .stderr(out.try_clone()?)
             .stdout(out)
             .creation_flags(NO_CONSOLE);
-        let mut child = command.spawn().context("starting winarny.exe again")?;
+        let mut child = command.spawn().context("starting anytux.exe again")?;
         if let (Some(input), Some(mut to)) = (input, child.stdin.take()) {
             to.write_all(input.as_bytes())?;
         }
@@ -272,7 +272,7 @@ impl Launcher {
         self.refresh();
     }
 
-    /// Looks for a newer Winarny. Without the internet there is just none.
+    /// Looks for a newer Anytux. Without the internet there is just none.
     fn seek(&mut self) {
         let (releases, (tell, newer)) = (self.releases.clone(), channel());
         std::thread::spawn(move || {
@@ -285,7 +285,7 @@ impl Launcher {
 
     /// Makes room for the button that gets it.
     fn offer(&self, release: &Release) {
-        let text = format!("Winarny {} is available. Update now", release.name());
+        let text = format!("Anytux {} is available. Update now", release.name());
         // SAFETY: our own windows.
         unsafe {
             let _ = SetWindowTextW(self.upgrade, &HSTRING::from(text));
@@ -321,7 +321,10 @@ impl Launcher {
             return;
         }
         // One that an earlier launcher started. SAFETY: looks for a window.
-        if unsafe { FindWindowW(DESKTOP, None) }.is_ok() {
+        if [DESKTOP, w!("winarny")]
+            .iter()
+            .any(|class| unsafe { FindWindowW(*class, None) }.is_ok())
+        {
             self.state = State::Idle;
             self.note = "Close the desktop first. Its programs would be replaced while they run.".into();
             return self.refresh();
@@ -547,7 +550,7 @@ impl Launcher {
             let (status, tone) = self.status();
             let hint = "Win+Shift+Q closes the desktop and everything open in it.\nCtrl+Alt+Home goes back to Windows and leaves it running.";
             for (text, font, color, area, format) in [
-                ("Winarny", 0, BRIGHT, [28, 20, 220, 36], DT_SINGLELINE),
+                ("Anytux", 0, BRIGHT, [28, 20, 220, 36], DT_SINGLELINE),
                 (&*status, 2, tone, STATUS, DT_WORDBREAK | DT_END_ELLIPSIS),
                 (hint, 2, DIM, [28, 300, 404, 42], DT_WORDBREAK),
             ] {
@@ -764,7 +767,7 @@ pub fn main(wsl: Wsl, entry: String, releases: Releases, upgraded: bool) -> Resu
         let window = CreateWindowExW(
             WS_EX_CONTROLPARENT,
             CLASS,
-            w!("Winarny"),
+            w!("Anytux"),
             style,
             (GetSystemMetrics(SM_CXSCREEN) - width) / 2,
             (GetSystemMetrics(SM_CYSCREEN) - height) / 2,
@@ -827,7 +830,7 @@ pub fn main(wsl: Wsl, entry: String, releases: Releases, upgraded: bool) -> Resu
             upgraded: false,
             wsl,
             entry,
-            folder: PathBuf::from(local).join("winarny"),
+            folder: PathBuf::from(local).join("anytux"),
             checked: None,
             choice: Choice::default(),
             lists: Lists::default(),
@@ -840,7 +843,7 @@ pub fn main(wsl: Wsl, entry: String, releases: Releases, upgraded: bool) -> Resu
             doing: "",
             state: State::Idle,
             note: if upgraded {
-                format!("Winarny was updated. This is {}.", env!("CARGO_PKG_VERSION"))
+                format!("Anytux was updated. This is {}.", env!("CARGO_PKG_VERSION"))
             } else {
                 "A Linux desktop in a window, with the programs of any distro.".into()
             },
@@ -853,6 +856,7 @@ pub fn main(wsl: Wsl, entry: String, releases: Releases, upgraded: bool) -> Resu
         SetWindowTextW(launcher.account, w!("Account"))?;
         SetWindowTextW(launcher.update, w!("Update Linux"))?;
         SetWindowTextW(button(LICENSES, [352, 24, 80, 28])?, w!("Licenses"))?;
+        crate::install::adopt_settings(&launcher.folder);
         if let Ok(kept) = std::fs::read_to_string(launcher.settings()) {
             launcher.full = !kept.contains("fullscreen=false");
             launcher.fox = kept.contains("firefox=true");
@@ -896,7 +900,7 @@ pub fn main(wsl: Wsl, entry: String, releases: Releases, upgraded: bool) -> Resu
         if !l.wsl.real {
             new.arg("--wsl").arg(&l.wsl.exe);
         }
-        new.spawn().context("starting the new Winarny")?;
+        new.spawn().context("starting the new Anytux")?;
     }
     Ok(())
 }

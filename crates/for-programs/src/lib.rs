@@ -1,13 +1,13 @@
-//! Loaded into every program of the desktop by winarny-session, so that they
+//! Loaded into every program of the desktop by anytux-session, so that they
 //! draw and decode video on the GPU. WSL's only graphics device is vgem, which
 //! Mesa and Firefox don't expect with a Direct3D driver behind it.
 #![cfg(all(target_os = "linux", target_arch = "x86_64"))]
 
+use anytux_sys::gl::{GBM_BO_USE_RENDERING, drmDevicePtr, drmPciDeviceInfo, drmVersionPtr, gbm_bo, gbm_device};
 use std::arch::naked_asm;
 use std::ffi::{CStr, CString, c_char, c_int, c_ulong, c_void};
 use std::mem::{transmute, zeroed};
 use std::sync::OnceLock;
-use winarny_sys::gl::{GBM_BO_USE_RENDERING, drmDevicePtr, drmPciDeviceInfo, drmVersionPtr, gbm_bo, gbm_device};
 
 /// The function that this library hides, looked up once.
 macro_rules! next {
@@ -122,11 +122,11 @@ fn video_driver() -> Option<&'static CStr> {
 /// Firefox decodes video in a process that may not touch the graphics device.
 /// Just before it gives up the right to open anything, which begins with a call
 /// to prctl, connect it to our decoder, a process that has the graphics device
-/// but little else; see winarny-video. Firefox's own limits stay as they are.
+/// but little else; see anytux-video. Firefox's own limits stay as they are.
 fn connect_video() -> Option<CString> {
     let this = file_of(connect_video as *const c_void)?.to_bytes();
     let dir = &this[..this.iter().rposition(|&b| b == b'/')?];
-    let driver = CString::new([dir, b"/winarny_drv_video.so"].concat()).ok()?;
+    let driver = CString::new([dir, b"/anytux_drv_video.so"].concat()).ok()?;
     let open = next!(Open, c"dlopen");
     // SAFETY: terminated names, and the function by this name has this type.
     // Firefox itself changes its environment at this point too.
@@ -135,12 +135,12 @@ fn connect_video() -> Option<CString> {
         if library.is_null() {
             return None;
         }
-        let at = libc::dlsym(library, c"winarny_video_connect".as_ptr());
+        let at = libc::dlsym(library, c"anytux_video_connect".as_ptr());
         let connect = transmute::<*mut c_void, Option<unsafe extern "C" fn() -> c_int>>(at)?;
         if connect() != 0 {
             return None;
         }
-        libc::setenv(c"LIBVA_DRIVER_NAME".as_ptr(), c"winarny".as_ptr(), 1);
+        libc::setenv(c"LIBVA_DRIVER_NAME".as_ptr(), c"anytux".as_ptr(), 1);
         libc::setenv(c"GALLIUM_DRIVER".as_ptr(), c"llvmpipe".as_ptr(), 1); // see the driver's egl.rs
     }
     Some(driver)
@@ -183,7 +183,7 @@ unsafe extern "C" fn instead_of(file: *const c_char) -> *const c_char {
     // By the very name it was opened with above, the driver is found without a
     // look at the disk, which Firefox no longer allows at that point.
     // libEGL: see the driver's egl.rs.
-    let video = name.ends_with(b"/winarny_drv_video.so") || name == b"libEGL.so.1" || name == b"libEGL.so";
+    let video = name.ends_with(b"/anytux_drv_video.so") || name == b"libEGL.so.1" || name == b"libEGL.so";
     let other = if gbm {
         file_of(gbm_bo_create as *const c_void)
     } else if video {

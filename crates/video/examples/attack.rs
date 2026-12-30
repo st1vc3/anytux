@@ -18,15 +18,15 @@ fn main() {
 #[cfg(target_os = "linux")]
 #[allow(non_upper_case_globals)] // the C interfaces' names, in patterns
 mod attack {
+    use anytux_sys::va::*;
+    use anytux_video::check::CODECS;
+    use anytux_video::protocol::*;
     use std::ffi::CString;
     use std::fs::File;
     use std::io::Error;
     use std::net::Shutdown;
     use std::os::fd::AsRawFd;
     use std::os::unix::net::UnixStream;
-    use winarny_sys::va::*;
-    use winarny_video::check::CODECS;
-    use winarny_video::protocol::*;
 
     fn can_read(path: &str) -> bool {
         // SAFETY: a terminated path; the descriptor is closed again.
@@ -48,7 +48,7 @@ mod attack {
 
     pub fn locks() -> bool {
         let home = std::env::var("HOME").unwrap();
-        let new = "/tmp/winarny-attack";
+        let new = "/tmp/anytux-attack";
         // SAFETY: plain calls, here and below, with constants.
         let socket = |kind| unsafe { libc::socket(kind, libc::SOCK_STREAM, 0) } >= 0;
         println!(
@@ -58,7 +58,7 @@ mod attack {
             socket(libc::AF_INET)
         );
         let _ = std::fs::remove_file(new);
-        winarny_video::lock::down().expect("locking down");
+        anytux_video::lock::down().expect("locking down");
         // SAFETY: as above; none of these changes anything if it works.
         let (start, stop, debug) = unsafe {
             let program = c"/usr/bin/true".as_ptr();

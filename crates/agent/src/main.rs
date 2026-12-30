@@ -24,7 +24,7 @@ mod sound;
 
 #[cfg(not(target_os = "linux"))]
 fn main() {
-    eprintln!("winarny-agent runs on Linux");
+    eprintln!("anytux-agent runs on Linux");
     std::process::exit(1);
 }
 
@@ -43,6 +43,8 @@ mod linux {
     use crate::microphone::{Voice, Watch};
     use crate::sound::Recorder;
     use anyhow::{Context, Result};
+    use anytux_proto::secure::{self, Halves, Key};
+    use anytux_proto::{Codec, DEFAULT_PORT, Message, VERSION};
     use clap::Parser;
     use std::net::{Shutdown, TcpListener, TcpStream};
     use std::os::unix::fs::PermissionsExt;
@@ -50,8 +52,6 @@ mod linux {
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex, mpsc};
     use std::time::{Duration, Instant};
-    use winarny_proto::secure::{self, Halves, Key};
-    use winarny_proto::{Codec, DEFAULT_PORT, Message, VERSION};
 
     #[derive(Parser)]
     struct Args {

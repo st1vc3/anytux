@@ -17,7 +17,7 @@ use windows::Win32::Security::Cryptography::{BCRYPT_USE_SYSTEM_PREFERRED_RNG, BC
 
 /// The Linux programs, packed by check.sh, and a mark that says which they are.
 const FILES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/linux.tar.gz"));
-const MARK: &str = env!("WINARNY_FILES");
+const MARK: &str = env!("ANYTUX_FILES");
 
 #[derive(clap::Args)]
 pub struct Options {
@@ -55,7 +55,7 @@ pub struct Options {
     /// Stop after this many seconds; 0 runs on.
     #[arg(long, default_value_t = 0)]
     seconds: u64,
-    /// More options, for the window; see `winarny show --help`.
+    /// More options, for the window; see `anytux show --help`.
     #[arg(last = true)]
     more: Vec<OsString>,
 }
@@ -89,15 +89,15 @@ fn install_files(wsl: &Wsl, there: &str) -> Result<()> {
     }
     ensure!(
         !FILES.is_empty(),
-        "this winarny.exe was built without the Linux programs; use check.sh"
+        "this anytux.exe was built without the Linux programs; use check.sh"
     );
     // The desktop works without it.
     if let Err(e) = crate::setup::set_language(wsl) {
         println!("{e:#}");
     }
-    let script = "set -e; umask 022; new=/usr/lib/winarny.new; rm -rf $new; mkdir $new; tar -xz -C $new
-        rm -rf /usr/lib/winarny /usr/lib/winlay # its earlier name
-        mv $new /usr/lib/winarny; echo \"$0\" > /usr/lib/winarny/mark";
+    let script = "set -e; umask 022; new=/usr/lib/anytux.new; rm -rf $new; mkdir $new; tar -xz -C $new
+        rm -rf /usr/lib/anytux /usr/lib/winarny /usr/lib/winlay # its earlier names
+        mv $new /usr/lib/anytux; echo \"$0\" > /usr/lib/anytux/mark";
     let out = Wsl::run(wsl.inside().args(["/bin/sh", "-c", script, MARK]), FILES, |_| {})?;
     ensure!(
         out.fine,
@@ -118,7 +118,7 @@ impl Linux {
     fn start(wsl: &Wsl, input: &str) -> Result<Linux> {
         let mut child = wsl
             .inside()
-            .arg("/usr/lib/winarny/winarny-session")
+            .arg("/usr/lib/anytux/anytux-session")
             .stdin(Stdio::piped())
             .spawn()
             .context("starting WSL")?;
@@ -205,7 +205,7 @@ pub fn run(wsl: &Wsl, o: &Options) -> Result<i32> {
         Check::Ready(there) => there,
         Check::Cannot(why) => bail!(why),
         Check::Needs(_) => {
-            println!("Error: Linux has to be set up first. Open winarny.exe, or run: winarny setup");
+            println!("Error: Linux has to be set up first. Open anytux.exe, or run: anytux setup");
             return Ok(NEEDS_SETUP);
         }
     };

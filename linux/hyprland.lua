@@ -1,6 +1,6 @@
--- The desktop's settings. winarny-session passes the size and rate in WINARNY_MODE.
--- For your own, put them in ~/.config/winarny/hyprland.lua, which is read last.
-local mode = os.getenv("WINARNY_MODE") or ""
+-- The desktop's settings. anytux-session passes the size and rate in ANYTUX_MODE.
+-- For your own, put them in ~/.config/anytux/hyprland.lua, which is read last.
+local mode = os.getenv("ANYTUX_MODE") or ""
 -- Hyprland only takes scales, in steps of 1/120, that leave a whole number of
 -- points each way. This is the one closest to 1.5; screens for remote control
 -- can have odd sizes.
@@ -14,12 +14,12 @@ local function best_scale()
     end
     return 1
 end
-hl.monitor({ output = "winarny", mode = mode, position = "0x0", scale = best_scale() })
+hl.monitor({ output = "anytux", mode = mode, position = "0x0", scale = best_scale() })
 -- Or the screen that Hyprland has at first, which nobody sees, takes the 1.
-hl.workspace_rule({ workspace = "1", monitor = "winarny", default = true })
+hl.workspace_rule({ workspace = "1", monitor = "anytux", default = true })
 hl.env("XCURSOR_SIZE", "24")
 -- Programs get their own helper for the GPU, in place of Hyprland's.
-hl.env("LD_PRELOAD", os.getenv("WINARNY_PRELOAD") or "")
+hl.env("LD_PRELOAD", os.getenv("ANYTUX_PRELOAD") or "")
 
 hl.config({
     general = {
@@ -35,7 +35,7 @@ hl.config({
     dwindle = { preserve_split = true },
     -- Keys repeat when Windows says so, and not by themselves.
     input = { repeat_rate = 0 },
-    -- winarny-session watches over Hyprland, in place of start-hyprland.
+    -- anytux-session watches over Hyprland, in place of start-hyprland.
     misc = { disable_watchdog_warning = true },
     -- It says "updated" on a new installation too.
     ecosystem = { no_update_news = true },
@@ -45,12 +45,12 @@ hl.config({
 
 hl.on("hyprland.start", function()
     -- Your own settings for the bar go first.
-    hl.exec_cmd("ls ~/.config/waybar/config* > /dev/null 2>&1 && exec waybar || exec waybar -c /usr/lib/winarny/waybar.jsonc")
+    hl.exec_cmd("ls ~/.config/waybar/config* > /dev/null 2>&1 && exec waybar || exec waybar -c /usr/lib/anytux/waybar.jsonc")
 end)
 
 local super = "SUPER"
 -- With the shell of another distro, if one was chosen in the launcher.
-local terminal = os.getenv("WINARNY_TERMINAL") or "foot"
+local terminal = os.getenv("ANYTUX_TERMINAL") or "foot"
 hl.bind(super .. " + Return", hl.dsp.exec_cmd(terminal))
 hl.bind(super .. " + Q", hl.dsp.exec_cmd(terminal))
 hl.bind(super .. " + Space", hl.dsp.exec_cmd("fuzzel"))
@@ -71,7 +71,7 @@ end
 hl.bind(super .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
 hl.bind(super .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
 
-local own = (os.getenv("HOME") or "") .. "/.config/winarny/hyprland.lua"
+local own = (os.getenv("HOME") or "") .. "/.config/anytux/hyprland.lua"
 local file = io.open(own)
 if file then
     file:close()

@@ -2,11 +2,11 @@
 //! Each request gets one reply. Both sides are built together and run on one
 //! machine.
 
+use anytux_sys::va::*;
 use std::io::{Error, ErrorKind, Result};
 use std::mem::{size_of, zeroed};
 use std::os::fd::{FromRawFd, OwnedFd, RawFd};
 use std::path::PathBuf;
-use winarny_sys::va::*;
 
 /// The requests: what is in `Head::arg`; what follows -> what comes back, in
 /// `arg` or after the reply.
@@ -136,7 +136,7 @@ pub fn write<T: Plain>(data: &mut [u8], value: &T) {
 /// Where the decoder listens.
 pub fn address() -> Result<PathBuf> {
     let dir = std::env::var_os("XDG_RUNTIME_DIR").ok_or(ErrorKind::NotFound)?;
-    Ok(PathBuf::from(dir).join("winarny-video"))
+    Ok(PathBuf::from(dir).join("anytux-video"))
 }
 
 fn again(n: isize) -> Result<Option<usize>> {

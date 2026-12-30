@@ -71,7 +71,7 @@ impl Screen {
                 lpfnWndProc: Some(on_message),
                 hInstance: instance,
                 hCursor: LoadCursorW(None, IDC_ARROW)?,
-                lpszClassName: w!("winarny"),
+                lpszClassName: w!("anytux"),
                 ..Default::default()
             };
             anyhow::ensure!(RegisterClassW(&class) != 0, "could not register the window");
@@ -95,7 +95,7 @@ impl Screen {
             let window = CreateWindowExW(
                 Default::default(),
                 class.lpszClassName,
-                w!("Winarny"),
+                w!("Anytux"),
                 style,
                 x,
                 y,

@@ -91,7 +91,7 @@ pub fn install_image(wsl: &Wsl, server: &str) -> Result<()> {
     let sum = sum.split_whitespace().next().unwrap_or("").to_lowercase();
     ensure!(sum.len() == 64, "no checksum");
     let size = length(&text(&["--head", "--max-time", "20", &url])?).context("no size")?;
-    let file = std::env::temp_dir().join("winarny-archlinux.wsl");
+    let file = std::env::temp_dir().join("anytux-archlinux.wsl");
     let done = load(&url, &file, size).and_then(|()| {
         ensure!(sha256(&file)? == sum, "the checksum is another");
         println!("> Unpacking Arch Linux");
@@ -142,7 +142,7 @@ mod tests {
 
     #[test]
     fn checksums_are_right() {
-        let file = std::env::temp_dir().join(format!("winarny-sum-{}", std::process::id()));
+        let file = std::env::temp_dir().join(format!("anytux-sum-{}", std::process::id()));
         std::fs::write(&file, "abc").unwrap();
         let sum = sha256(&file).unwrap();
         std::fs::remove_file(&file).unwrap();

@@ -3,6 +3,8 @@
 
 use crate::forms::{self, FILES, Here, IMAGE, TEXT};
 use anyhow::{Context, Result};
+use anytux_proto::paths::drives;
+use anytux_proto::{Clip, MAX_IMAGE, MAX_TEXT};
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use std::fs::File;
 use std::io::{Read, Write};
@@ -19,11 +21,9 @@ use wayland_protocols::ext::data_control::v1::client::{
     ext_data_control_offer_v1::{self, ExtDataControlOfferV1},
     ext_data_control_source_v1::{self, ExtDataControlSourceV1},
 };
-use winarny_proto::paths::drives;
-use winarny_proto::{Clip, MAX_IMAGE, MAX_TEXT};
 
 /// Marks what came from the host, which must not go back there.
-const OURS: &str = "application/x-winarny";
+const OURS: &str = "application/x-anytux";
 /// Password managers offer this along with a password.
 const SECRET: &str = "x-kde-passwordManagerHint";
 

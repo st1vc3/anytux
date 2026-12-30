@@ -3,6 +3,7 @@
 #   .\bin\video-seen-test.ps1 v4k -Prefs '...'
 param([string]$Part = 'v4k', [int]$Seconds = 17, [string]$Prefs = '', [string]$Env = '', [string]$Name = 'seen', [double]$From = -7)
 Set-Location (Split-Path $PSScriptRoot)
-$here = (wsl.exe -d winarny-arch --exec pwd).Trim()
+$distro = & "$PSScriptRoot\distro.ps1"
+$here = (wsl.exe -d $distro --exec pwd).Trim()
 ./run-desktop.ps1 -Fullscreen -Seconds $Seconds -Run "env LINES_SHOWN=0 $Env python3 $here/bin/browser.py $Part $Prefs" -HostOptions @('--save', "bin\$Name.hevc") *> $null
-wsl.exe -d winarny-arch --exec /bin/bash bin/video-seen.sh $Name
+wsl.exe -d $distro --exec /bin/bash bin/video-seen.sh $Name

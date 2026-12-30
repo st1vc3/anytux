@@ -5,9 +5,9 @@ here=os.path.dirname(os.path.abspath(__file__)); mode=sys.argv[1]; t0=time.time(
 say=lambda *a: print(f"[{time.time()-t0:5.1f}]",*a,flush=True)
 run=lambda *a: subprocess.run(a,capture_output=True,text=True,env=dict(os.environ,LC_ALL="C")).stdout
 source=run("pactl","get-default-source").strip()
-say("default source:",source); say("in use before any recording:",bool(run("pactl","list","short","source-outputs").split("winarny-mic")[1:]))
+say("default source:",source); say("in use before any recording:",bool(run("pactl","list","short","source-outputs").split("anytux-mic")[1:]))
 def record(seconds,what=""):
-    t=time.time(); p=subprocess.Popen(["parec","-d","winarny-mic","--raw","--format=s16le","--rate=48000","--channels=1","--latency-msec=20"],stdout=subprocess.PIPE)
+    t=time.time(); p=subprocess.Popen(["parec","-d","anytux-mic","--raw","--format=s16le","--rate=48000","--channels=1","--latency-msec=20"],stdout=subprocess.PIPE)
     d=b""; first=None
     while time.time()-t<seconds:
         c=os.read(p.stdout.fileno(),4096)

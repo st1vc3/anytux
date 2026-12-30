@@ -1,4 +1,4 @@
-# Writes THIRD-PARTY.txt: the notices of everything in winarny.exe that others
+# Writes THIRD-PARTY.txt: the notices of everything in anytux.exe that others
 # made. check.sh runs it before each build, from the project's main folder. It
 # fails if a library has a license that nobody has looked at yet.
 import glob, html, json, os, re, subprocess
@@ -48,10 +48,10 @@ class Section:
 
 
 def used(crates, target):
-    packages = [a for c in crates for a in ("-p", f"winarny-{c}")]
+    packages = [a for c in crates for a in ("-p", f"anytux-{c}")]
     tree = run("cargo", "tree", "--locked", "-e", "normal,no-proc-macro", "--prefix", "none", "-f", "{p}", "--target", target, *packages)
     found = {tuple(line.split()[:2]) for line in tree.splitlines() if line.strip()}
-    return {(n, v[1:]) for n, v in found if not n.startswith("winarny")}
+    return {(n, v[1:]) for n, v in found if not n.startswith("anytux")}
 
 
 crates = used(LINUX, "x86_64-unknown-linux-gnu") | used(WINDOWS, "x86_64-pc-windows-gnu")
@@ -106,7 +106,7 @@ mingw.add("Runtime", read("/usr/share/licenses/mingw-w64-crt/COPYING.MinGW-w64-r
 headers = Section("Definitions made from C headers")
 headers.add("crates/sys", read("crates/sys/NOTICES.txt"))
 
-out = ["winarny.exe contains the following work of others. Where they offer several\nlicenses to choose from, the MIT license is used. The terms of Apache-2.0 are at\nthe end."]
+out = ["anytux.exe contains the following work of others. Where they offer several\nlicenses to choose from, the MIT license is used. The terms of Apache-2.0 are at\nthe end."]
 for section in (libraries, rust, protocols, mingw, headers):
     section.print(out)
 with open("THIRD-PARTY.txt", "w", encoding="utf-8", newline="\n") as f:

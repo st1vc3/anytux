@@ -5,11 +5,11 @@
 //! texture of the same kind. Nothing is ever drawn from it. Whether the real
 //! ones can be opened is what linux/video/test.c checks.
 
+use anytux_sys::gl::*;
 use std::ffi::{CStr, c_char, c_void};
 use std::mem::transmute;
 use std::ptr::null_mut;
 use std::sync::OnceLock;
-use winarny_sys::gl::*;
 
 /// A function of the real libEGL's, or null.
 fn find(name: &CStr) -> *mut c_void {

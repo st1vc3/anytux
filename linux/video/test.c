@@ -1,4 +1,4 @@
-// Decodes a file through the winarny driver, opens the pictures as Firefox
+// Decodes a file through the anytux driver, opens the pictures as Firefox
 // does, and compares every sample with software decoding. For development.
 #include <EGL/egl.h>
 #include <EGL/eglext.h>

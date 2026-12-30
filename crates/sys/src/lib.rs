@@ -1,4 +1,4 @@
-//! The C interfaces that winarny uses for graphics and video, as generate.sh
+//! The C interfaces that anytux uses for graphics and video, as generate.sh
 //! turned them into Rust from the official headers. bindgen has the compiler
 //! check the size and layout of every struct.
 #![cfg(target_os = "linux")]

@@ -2,15 +2,16 @@
 # ways, and pastes them into Firefox and Explorer. For development. Uses the
 # real clipboard, and puts back what was on it.
 Set-Location (Split-Path $PSScriptRoot)
+$distro = & "$PSScriptRoot\distro.ps1"
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type 'using System;using System.Runtime.InteropServices;public class Win{[DllImport("user32.dll")]public static extern IntPtr GetForegroundWindow();[DllImport("user32.dll")]public static extern void keybd_event(byte k,byte scan,int flags,IntPtr x);[DllImport("user32.dll")]public static extern int GetWindowThreadProcessId(IntPtr w,out int p);}'
 $C = [Windows.Forms.Clipboard]
 function Get-Front { $p = 0; [void][Win]::GetWindowThreadProcessId([Win]::GetForegroundWindow(), [ref]$p); (Get-Process -Id $p).ProcessName }
 function Say($what, $ok, $more = '') { "{0,-58} {1} {2}" -f $what, ($ok ? 'ok' : 'FAILED'), ($ok ? '' : $more) }
-function Invoke-Linux($script) { (($script -replace "`r") + "`n#") | wsl.exe -d winarny-arch --exec /bin/bash -c 'export XDG_RUNTIME_DIR=$(ls -dt /mnt/wsl/winarny/* | head -1) WAYLAND_DISPLAY=wayland-1; export HYPRLAND_INSTANCE_SIGNATURE=$(ls $XDG_RUNTIME_DIR/hypr | head -1); T=~/.local/share/winarny/clip-test; mkdir -p $T; cd $T; s=$(cat); wl-copy() { cat > .copy.$$; setsid -f wl-copy --foreground "$@" < .copy.$$ > /dev/null 2>&1; sleep .4; }; export -f wl-copy; exec bash -c "$s" < /dev/null' 2>&1 }
+function Invoke-Linux($script) { (($script -replace "`r") + "`n#") | wsl.exe -d $distro --exec /bin/bash -c 'export XDG_RUNTIME_DIR=$(ls -dt /mnt/wsl/anytux/* | head -1) WAYLAND_DISPLAY=wayland-1; export HYPRLAND_INSTANCE_SIGNATURE=$(ls $XDG_RUNTIME_DIR/hypr | head -1); T=~/.local/share/anytux/clip-test; mkdir -p $T; cd $T; s=$(cat); wl-copy() { cat > .copy.$$; setsid -f wl-copy --foreground "$@" < .copy.$$ > /dev/null 2>&1; sleep .4; }; export -f wl-copy; exec bash -c "$s" < /dev/null' 2>&1 }
 function Wait-For($test, $ms = 5000) { $w = [Diagnostics.Stopwatch]::StartNew(); do { try { $r = & $test } catch { $r = $null }; if ($r) { return $r }; Start-Sleep -Milliseconds 60 } while ($w.ElapsedMilliseconds -lt $ms) }
 function Get-Title { (Invoke-Linux 'hyprctl clients -j | grep -oE "\"title\": \".*(pasted|waiting).*\"" | head -1') -join '' }
-function Send-Paste { if ((Get-Front) -ne 'winarny') { throw "the desktop is not in front but $(Get-Front)" }; foreach ($k in (17, 0x1d, 0), (0x56, 0x2f, 0), (0x56, 0x2f, 2), (17, 0x1d, 2)) { [Win]::keybd_event($k[0], $k[1], $k[2], 0); Start-Sleep -Milliseconds 30 } }
+function Send-Paste { if ((Get-Front) -ne 'anytux') { throw "the desktop is not in front but $(Get-Front)" }; foreach ($k in (17, 0x1d, 0), (0x56, 0x2f, 0), (0x56, 0x2f, 2), (17, 0x1d, 2)) { [Win]::keybd_event($k[0], $k[1], $k[2], 0); Start-Sleep -Milliseconds 30 } }
 function Get-Hash2($bitmap) { # of the pixels, as blue, green, red
     $bitmap = [Drawing.Bitmap]::new($bitmap) # from the top, whatever it was
     $r = [Drawing.Rectangle]::new(0, 0, $bitmap.Width, $bitmap.Height); $d = $bitmap.LockBits($r, 'ReadOnly', 'Format32bppRgb'); $b = New-Object byte[] ($d.Stride * $d.Height)
@@ -22,7 +23,7 @@ foreach ($f in 'UnicodeText', 'Rich Text Format', 'HTML Format', 'FileDrop', 'Bi
 $place = Join-Path $PSScriptRoot 'clip files'; Remove-Item $place -Recurse -ErrorAction Ignore
 New-Item -ItemType Directory "$place\folder", "$place\to" | Out-Null
 Set-Content "$place\note ü%.txt" 'from Windows'; Set-Content "$place\folder\in.txt" 'inside'
-$desktop = Start-Process pwsh -PassThru -NoNewWindow -RedirectStandardOutput "$PSScriptRoot\clip.log" -ArgumentList '-NoProfile', '-File', "`"$PWD\run-desktop.ps1`"", '-Fullscreen', '-Seconds', '50', '-Run', "`"firefox file://$((wsl.exe -d winarny-arch --exec pwd).Trim())/bin/paste.html`""
+$desktop = Start-Process pwsh -PassThru -NoNewWindow -RedirectStandardOutput "$PSScriptRoot\clip.log" -ArgumentList '-NoProfile', '-File', "`"$PWD\run-desktop.ps1`"", '-Fullscreen', '-Seconds', '50', '-Run', "`"firefox file://$((wsl.exe -d $distro --exec pwd).Trim())/bin/paste.html`""
 try {
     if (-not (Wait-For { (Get-Title) -match 'waiting' } 25000)) { throw 'Firefox did not start' }
     Start-Sleep 1; "in front: $(Get-Front)"
@@ -57,6 +58,6 @@ try {
 } catch { "stopped: $_" } finally {
     if (-not $desktop.WaitForExit(52000)) { 'the desktop did not end' }
     if ($kept.GetFormats($false).Count) { $C::SetDataObject($kept, $true) } else { $C::Clear() }
-    Remove-Item $place -Recurse; wsl.exe -d winarny-arch --exec /bin/sh -c 'rm -r ~/.local/share/winarny/clip-test'
+    Remove-Item $place -Recurse; wsl.exe -d $distro --exec /bin/sh -c 'rm -r ~/.local/share/anytux/clip-test'
 }
 Get-Content "$PSScriptRoot\clip.log" | Select-String 'frames in|time between shown|clipboard|usable|shared|rror|reached|TOTAL'

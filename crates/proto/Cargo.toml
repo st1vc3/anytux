@@ -1,5 +1,5 @@
 [package]
-name = "winarny-proto"
+name = "anytux-proto"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true

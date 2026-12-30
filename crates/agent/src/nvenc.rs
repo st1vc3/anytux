@@ -2,11 +2,11 @@
 //! encoder. `encoder.rs` divides the work among threads.
 
 use anyhow::{Result, anyhow, bail, ensure};
+use anytux_sys::nvenc::*;
 use std::cell::Cell;
 use std::ffi::{CStr, c_int, c_uint, c_void};
 use std::mem::{transmute_copy, zeroed};
 use std::ptr::null_mut;
-use winarny_sys::nvenc::*;
 
 /// Frames being worked on at once: one drawn while others encode.
 pub const SLOTS: usize = 3;
@@ -315,7 +315,7 @@ impl Encoder {
             open.version = NV_ENC_OPEN_ENCODE_SESSION_EX_PARAMS_IS;
             open.deviceType = NV_ENC_DEVICE_TYPE_CUDA;
             open.device = self.context;
-            open.apiVersion = WINARNY_API_VERSION;
+            open.apiVersion = ANYTUX_API_VERSION;
             let f = self
                 .api
                 .nvEncOpenEncodeSessionEx
@@ -337,7 +337,7 @@ impl Encoder {
             )?;
             let c = &mut preset.presetCfg;
             // The connection loses nothing, so one key frame starts the stream.
-            c.gopLength = WINARNY_INFINITE;
+            c.gopLength = ANYTUX_INFINITE;
             c.frameIntervalP = 1;
             c.rcParams.rateControlMode = NV_ENC_PARAMS_RC_CBR;
             c.rcParams.averageBitRate = bitrate;
@@ -347,12 +347,12 @@ impl Encoder {
             c.rcParams.set_zeroReorderDelay(1);
             let v = if hevc {
                 let h = &mut c.encodeCodecConfig.hevcConfig;
-                h.idrPeriod = WINARNY_INFINITE;
+                h.idrPeriod = ANYTUX_INFINITE;
                 h.set_repeatSPSPPS(1);
                 &mut h.hevcVUIParameters
             } else {
                 let h = &mut c.encodeCodecConfig.h264Config;
-                h.idrPeriod = WINARNY_INFINITE;
+                h.idrPeriod = ANYTUX_INFINITE;
                 h.set_repeatSPSPPS(1);
                 h.h264VUIParameters.bitstreamRestrictionFlag = 1; // says no pictures are reordered
                 &mut h.h264VUIParameters

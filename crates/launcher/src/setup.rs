@@ -134,7 +134,7 @@ fn gather(wsl: &Wsl) -> Result<Facts> {
              [ -e /usr/lib/wsl/lib/libnvidia-encode.so.1 ] && echo encoder=yes
              echo missing=$(pacman -T {PROGRAMS} < /dev/null)
              echo user=$(getent passwd 1000)
-             echo files=$(cat /usr/lib/winarny/mark 2> /dev/null)
+             echo files=$(cat /usr/lib/anytux/mark 2> /dev/null)
              exit 0\n"
         );
         let out = Wsl::run(wsl.inside().args(["/bin/sh", "-s"]), script.as_bytes(), |_| {})?;
@@ -225,11 +225,12 @@ name=$(getent passwd 1000 | cut -d: -f1)
 usermod --append --groups wheel \"$name\"
 umask 337
 # sudo takes no notice of names with a dot, so it never sees half a file.
-new=/etc/sudoers.d/winarny.new
+new=/etc/sudoers.d/anytux.new
 rm -f $new
 echo '%wheel ALL=(ALL:ALL) ALL' > $new
 visudo -cqf $new
-mv -f $new /etc/sudoers.d/winarny
+mv -f $new /etc/sudoers.d/anytux
+rm -f /etc/sudoers.d/winarny # its earlier name
 echo \"user=$name\"
 ";
     let said = wsl.script(script, |_| {}).context("allowing sudo")?;
@@ -341,7 +342,7 @@ fn user_name(windows: &str) -> String {
     };
     match (account.name_problem(), account.name) {
         (None, Some(name)) => name,
-        _ => "winarny".into(),
+        _ => "anytux".into(),
     }
 }
 
@@ -599,7 +600,7 @@ mod tests {
         Facts {
             nvidia: true,
             version: Some((2, 7, 14)),
-            distros: vec!["NixOS".into(), "winarny-arch".into()],
+            distros: vec!["NixOS".into(), "anytux-arch".into()],
             inside: Some(Ok(inside.into())),
         }
     }
@@ -607,7 +608,7 @@ mod tests {
 
     #[test]
     fn what_is_missing_is_found() {
-        let name = "winarny-arch";
+        let name = "anytux-arch";
         assert_eq!(diagnose(&facts(GOOD), name), Check::Ready("abc".into()));
         let nothing = Facts {
             nvidia: true,
@@ -631,7 +632,7 @@ mod tests {
 
     #[test]
     fn what_cannot_work_is_said() {
-        let name = "winarny-arch";
+        let name = "anytux-arch";
         assert!(matches!(diagnose(&Facts::default(), name), Check::Cannot(_)));
         assert!(matches!(
             diagnose(&facts(&GOOD.replace("encoder=yes", "")), name),
@@ -686,8 +687,8 @@ mod tests {
         assert_eq!(user_name("Anna"), "anna");
         assert_eq!(user_name("Ana Maria-2"), "anamaria2");
         assert_eq!(user_name("Žiga"), "iga");
-        assert_eq!(user_name("7of9"), "winarny");
-        assert_eq!(user_name("root"), "winarny");
+        assert_eq!(user_name("7of9"), "anytux");
+        assert_eq!(user_name("root"), "anytux");
     }
 
     #[test]

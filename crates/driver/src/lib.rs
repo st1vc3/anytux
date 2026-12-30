@@ -1,10 +1,14 @@
 //! A VA-API driver that has no access to the GPU: it passes the work on to
-//! winarny-video. Firefox decodes video in a process that may not open the
+//! anytux-video. Firefox decodes video in a process that may not open the
 //! graphics device, and this lets it stay that way. Only decoding is offered.
 #![cfg(target_os = "linux")]
 
 mod egl;
 
+use anytux_sys::va::*;
+use anytux_video::protocol::{
+    Head, MOST_BYTES, Part, Plain, address, bytes, list, op, padded, read, receive_all, receive_with, send_all,
+};
 use std::collections::BTreeMap;
 use std::ffi::{c_char, c_int, c_uint, c_void};
 use std::os::fd::{AsRawFd, IntoRawFd, OwnedFd};
@@ -12,10 +16,6 @@ use std::os::unix::net::UnixStream;
 use std::ptr::null_mut;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
-use winarny_sys::va::*;
-use winarny_video::protocol::{
-    Head, MOST_BYTES, Part, Plain, address, bytes, list, op, padded, read, receive_all, receive_with, send_all,
-};
 
 type Answer<T> = Result<T, VAStatus>;
 const LOST: VAStatus = VA_STATUS_ERROR_OPERATION_FAILED as VAStatus;
@@ -54,7 +54,7 @@ fn state() -> MutexGuard<'static, State> {
 
 /// `for-programs` calls this before Firefox gives up the right to.
 #[unsafe(no_mangle)]
-pub extern "C" fn winarny_video_connect() -> c_int {
+pub extern "C" fn anytux_video_connect() -> c_int {
     let mut state = state();
     if state.decoder.is_none() {
         let connect = || -> std::io::Result<UnixStream> {
@@ -557,7 +557,7 @@ const _: () = assert!(VA_MAJOR_VERSION == 1 && VA_MINOR_VERSION == 24);
 /// Only for libva, which passes a context to fill in.
 #[unsafe(export_name = "__vaDriverInit_1_24")]
 pub unsafe extern "C" fn init(c: VADriverContextP) -> VAStatus {
-    if winarny_video_connect() != 0 {
+    if anytux_video_connect() != 0 {
         return LOST;
     }
     let reply = match ask(op::HELLO, &[], &[]) {

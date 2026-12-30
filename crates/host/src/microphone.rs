@@ -2,11 +2,11 @@
 //! while one of them records, which Windows shows beside the clock.
 
 use crate::sound::{Event, default_device, format};
+use anytux_proto::{Message, SOUND_RATE, VOICE_FRAME};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
-use winarny_proto::{Message, SOUND_RATE, VOICE_FRAME};
 use windows::Win32::Foundation::WAIT_OBJECT_0;
 use windows::Win32::Media::Audio::*;
 use windows::Win32::System::Com::*;

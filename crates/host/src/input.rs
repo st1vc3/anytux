@@ -4,9 +4,9 @@
 //! Ctrl+Alt+Home goes back to Windows and Win+Shift+Q closes the window.
 
 use crate::keys::linux_code;
+use anytux_proto::{Message, layouts};
 use std::cell::RefCell;
 use std::collections::BTreeSet;
-use winarny_proto::{Message, layouts};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyboardLayoutNameW, ReleaseCapture, SetCapture, VK_Q};
 use windows::Win32::UI::WindowsAndMessaging::*;

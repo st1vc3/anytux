@@ -1,8 +1,8 @@
-//! Winarny's place in Windows: a copy of the program where it can stay, its
+//! Anytux's place in Windows: a copy of the program where it can stay, its
 //! entry in the Start menu, and the one under "Installed apps" that removes
 //! all of it again. Only for the user, so Windows needs no permission.
 
-use crate::wsl::{NO_CONSOLE, Wsl, explain};
+use crate::wsl::{DISTRO, NO_CONSOLE, OLD_DISTRO, Wsl, explain};
 use anyhow::{Context, Result, bail, ensure};
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -15,6 +15,9 @@ use windows::core::{HSTRING, Interface, PCWSTR, w};
 
 /// What else the launcher writes, in its own folder.
 const FILES: [&str; 3] = ["settings.txt", "log.txt", "licenses.txt"];
+
+/// What Anytux was called before.
+pub const OLD_NAME: &str = "Winarny";
 
 struct Places {
     /// Where the copy of the program goes.
@@ -32,14 +35,70 @@ impl Places {
         };
         let local = folder("LOCALAPPDATA")?;
         Ok(Places {
-            program: local.join("Programs").join(name).join("winarny.exe"),
+            program: local.join("Programs").join(name).join(if name == OLD_NAME {
+                "winarny.exe"
+            } else {
+                "anytux.exe"
+            }),
             shortcut: folder("APPDATA")?
                 .join(r"Microsoft\Windows\Start Menu\Programs")
                 .join(format!("{name}.lnk")),
-            settings: local.join("winarny"),
+            settings: local.join(if name == OLD_NAME { "winarny" } else { "anytux" }),
             key: format!(r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{name}").into(),
         })
     }
+}
+
+impl Places {
+    /// Takes all away but the program. What isn't there needs no removing.
+    fn clear(&self) {
+        let _ = std::fs::remove_file(&self.shortcut);
+        for file in FILES {
+            let _ = std::fs::remove_file(self.settings.join(file));
+        }
+        let _ = std::fs::remove_dir(&self.settings); // only if empty
+        // SAFETY: a plain call; the key's name lives across it.
+        let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &self.key) };
+    }
+
+    /// A program can't delete itself while it runs, so this waits for the end.
+    /// The path goes in a variable, which needs no quoting.
+    fn delete_program_later(&self) -> Result<()> {
+        if self.program.exists() {
+            Command::new("cmd.exe")
+                .raw_arg(r#"/d /c "ping -n 3 127.0.0.1 >nul & del "%PROGRAM%" "%PROGRAM%.old" & rmdir "%FOLDER%"""#)
+                .env("PROGRAM", &self.program)
+                .env("FOLDER", self.program.parent().context("no folder")?)
+                .current_dir(std::env::temp_dir())
+                .creation_flags(NO_CONSOLE)
+                .spawn()
+                .context("deleting the program")?;
+        }
+        Ok(())
+    }
+}
+
+/// Takes over the settings from before Anytux had this name.
+pub fn adopt_settings(folder: &Path) {
+    let old = folder.with_file_name("winarny").join(FILES[0]);
+    let new = folder.join(FILES[0]);
+    if !new.exists() && old.exists() {
+        // Not worth a message, as there are only a few switches in it.
+        let _ = std::fs::create_dir_all(folder);
+        let _ = std::fs::copy(old, new);
+    }
+}
+
+/// Removes what was there under the old name, once there is something under
+/// the new one. The program stays if it is the one that runs; the next start
+/// comes from the new place, and then it goes too.
+fn forget_old_name() -> Result<()> {
+    let old = Places::new(OLD_NAME)?;
+    old.clear();
+    let _ = std::fs::remove_file(&old.program);
+    let _ = std::fs::remove_file(old.program.with_extension("exe.old"));
+    let _ = std::fs::remove_dir(old.program.parent().context("no folder")?); // only if empty
+    Ok(())
 }
 
 /// Makes or renews both entries. The program that was opened last is the one
@@ -62,7 +121,7 @@ pub fn add(name: &str) -> Result<()> {
     link(&to)?;
     let size = std::fs::metadata(&to.program)?.len().div_ceil(1024) as u32;
     let program = to.program.display();
-    let entry = if name == "Winarny" {
+    let entry = if name == "Anytux" {
         String::new()
     } else {
         format!(" --entry \"{name}\"")
@@ -81,7 +140,7 @@ pub fn add(name: &str) -> Result<()> {
     for (what, value) in [(w!("EstimatedSize"), size), (w!("NoModify"), 1), (w!("NoRepair"), 1)] {
         set(&to.key, what, REG_DWORD, (&raw const value).cast(), 4)?;
     }
-    Ok(())
+    if name == "Anytux" { forget_old_name() } else { Ok(()) }
 }
 
 fn set(key: &HSTRING, what: PCWSTR, kind: REG_VALUE_TYPE, value: *const std::ffi::c_void, bytes: usize) -> Result<()> {
@@ -110,7 +169,7 @@ fn ask(text: &str, style: MESSAGEBOX_STYLE) -> MESSAGEBOX_RESULT {
         MessageBoxW(
             None,
             &HSTRING::from(text),
-            w!("Uninstall Winarny"),
+            w!("Uninstall Anytux"),
             style | MB_SETFOREGROUND,
         )
     }
@@ -130,23 +189,28 @@ pub fn remove(wsl: &Wsl, name: &str) -> i32 {
 
 fn try_remove(wsl: &Wsl, name: &str) -> Result<bool> {
     let from = Places::new(name)?;
-    for class in [w!("winarny-launcher"), w!("winarny")] {
+    for class in [
+        w!("anytux-launcher"),
+        w!("anytux"),
+        w!("winarny-launcher"),
+        w!("winarny"),
+    ] {
         // SAFETY: looks for a window by its class.
         if unsafe { FindWindowW(class, None) }.is_ok() {
-            bail!("Winarny is open. Close it and its desktop first, then uninstall it again.");
+            bail!("Anytux is open. Close it and its desktop first, then uninstall it again.");
         }
     }
     // Only ever a distro of ours, whatever --distro says.
-    let ours = wsl.distro.to_lowercase().starts_with("winarny") && wsl.exe.exists();
+    let ours = [DISTRO, OLD_DISTRO].iter().any(|d| wsl.distro.eq_ignore_ascii_case(d)) && wsl.exe.exists();
     let linux = ours
         && crate::setup::distros(wsl)?
             .iter()
             .any(|d| d.eq_ignore_ascii_case(&wsl.distro));
     let delete = if linux {
         let text = format!(
-            "Winarny will be removed. Do you also want to delete its Linux ({0})?\n\n\
+            "Anytux will be removed. Do you also want to delete its Linux ({0})?\n\n\
              Yes: delete {0} too, with ALL files, programs and browser data in it. This can't be undone.\n\n\
-             No: keep {0}. Installing Winarny again will use it.\n\n\
+             No: keep {0}. Installing Anytux again will use it.\n\n\
              WSL and your other Linux systems stay either way.",
             wsl.distro
         );
@@ -156,7 +220,7 @@ fn try_remove(wsl: &Wsl, name: &str) -> Result<bool> {
             _ => return Ok(false),
         }
     } else {
-        if ask("Winarny will be removed from this PC.", MB_OKCANCEL | MB_ICONQUESTION) != IDOK {
+        if ask("Anytux will be removed from this PC.", MB_OKCANCEL | MB_ICONQUESTION) != IDOK {
             return Ok(false);
         }
         false
@@ -166,25 +230,13 @@ fn try_remove(wsl: &Wsl, name: &str) -> Result<bool> {
         let out = wsl.ask(&["--unregister", &wsl.distro])?;
         ensure!(out.fine, "Linux could not be deleted: {}", explain(&out.text));
     }
-    // What isn't there needs no removing.
-    let _ = std::fs::remove_file(&from.shortcut);
-    for file in FILES {
-        let _ = std::fs::remove_file(from.settings.join(file));
+    let mut all = vec![from];
+    if name == "Anytux" {
+        // An older version may just have replaced itself with this.
+        all.push(Places::new(OLD_NAME)?);
     }
-    let _ = std::fs::remove_dir(&from.settings); // only if empty
-    // SAFETY: a plain call; the key's name lives across it.
-    let _ = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &from.key) };
-    ask("Winarny was removed.", MB_ICONINFORMATION);
-    if from.program.exists() {
-        // A program can't delete itself while it runs, so this waits for
-        // the end. The path goes in a variable, which needs no quoting.
-        Command::new("cmd.exe")
-            .raw_arg(r#"/d /c "ping -n 3 127.0.0.1 >nul & del "%WINARNY%\winarny.exe" "%WINARNY%\winarny.exe.old" & rmdir "%WINARNY%"""#)
-            .env("WINARNY", from.program.parent().context("no folder")?)
-            .current_dir(std::env::temp_dir())
-            .creation_flags(NO_CONSOLE)
-            .spawn()
-            .context("deleting the program")?;
-    }
+    all.iter().for_each(Places::clear);
+    ask("Anytux was removed.", MB_ICONINFORMATION);
+    all.iter().try_for_each(Places::delete_program_later)?;
     Ok(true)
 }

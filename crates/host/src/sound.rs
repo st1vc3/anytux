@@ -2,9 +2,9 @@
 //! that changes.
 
 use crate::playout::{Frame, Playout};
+use anytux_proto::SOUND_RATE;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use winarny_proto::SOUND_RATE;
 use windows::Win32::Foundation::{CloseHandle, HANDLE, WAIT_OBJECT_0};
 use windows::Win32::Media::Audio::*;
 use windows::Win32::System::Com::*;

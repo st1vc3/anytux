@@ -6,7 +6,7 @@ use crate::setup::{Account, distros, set_guest_password};
 use crate::wsl::{Wsl, explain};
 use anyhow::{Context, Result, bail, ensure};
 
-/// As winarny-session has it too. The names go into commands without quotes.
+/// As anytux-session has it too. The names go into commands without quotes.
 pub fn fine_name(name: &str) -> bool {
     let fine = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-');
     !name.is_empty() && !name.starts_with('-') && name.chars().all(fine)

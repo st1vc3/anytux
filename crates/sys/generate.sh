@@ -1,20 +1,20 @@
 #!/bin/bash
 # Makes the definitions in src from the headers. Only needed after changing
 # what is asked for here:
-#   wsl -d winarny-arch bash crates/sys/generate.sh [notices]
+#   wsl -d anytux-arch bash crates/sys/generate.sh [notices]
 # Packages: clang python libva ffnvcodec-headers mesa libdrm; and: cargo install bindgen-cli
 # With "notices" it only writes NOTICES.txt, and needs no clang or bindgen.
 cd "$(dirname "$0")" && . ../../env.sh || exit
 H=$(mktemp) ONLY=$1
 make() { # make <name> <header text> <options...>
-    echo "$2" > /tmp/winarny-$1.h
+    echo "$2" > /tmp/anytux-$1.h
     # What it includes, but for the basic types of C and the kernel.
-    gcc -M -I/usr/include/libdrm /tmp/winarny-$1.h | tr ' \\' '\n\n' | grep -E '^/usr/include/(va|ffnvcodec|EGL|GLES.|KHR|libdrm|gbm\.h|xf86drm\.h)' >> "$H"
-    [ "$ONLY" = notices ] && { rm /tmp/winarny-$1.h; return; }
-    "$CARGO_HOME/bin/bindgen" /tmp/winarny-$1.h -o src/$1.rs --use-core --default-enum-style consts --no-prepend-enum-name \
+    gcc -M -I/usr/include/libdrm /tmp/anytux-$1.h | tr ' \\' '\n\n' | grep -E '^/usr/include/(va|ffnvcodec|EGL|GLES.|KHR|libdrm|gbm\.h|xf86drm\.h)' >> "$H"
+    [ "$ONLY" = notices ] && { rm /tmp/anytux-$1.h; return; }
+    "$CARGO_HOME/bin/bindgen" /tmp/anytux-$1.h -o src/$1.rs --use-core --default-enum-style consts --no-prepend-enum-name \
         --no-doc-comments --generate-cstr --merge-extern-blocks --wrap-unsafe-ops --rust-target 1.85 --rust-edition 2024 "${@:3}" -- -I/usr/include/libdrm || exit
     sed -i '1a // The notices of the headers this is made from are in ../NOTICES.txt.' src/$1.rs
-    rm /tmp/winarny-$1.h; wc -l src/$1.rs
+    rm /tmp/anytux-$1.h; wc -l src/$1.rs
 }
 make va '#include <va/va.h>
 #include <va/va_drm.h>
@@ -26,10 +26,10 @@ make va '#include <va/va.h>
     --with-derive-default
 make nvenc '#include <ffnvcodec/nvEncodeAPI.h>
 #define V(name) name##_IS = name##_VER
-enum winarny_versions : unsigned { V(NV_ENCODE_API_FUNCTION_LIST), V(NV_ENC_OPEN_ENCODE_SESSION_EX_PARAMS), V(NV_ENC_PRESET_CONFIG), V(NV_ENC_CONFIG),
+enum anytux_versions : unsigned { V(NV_ENCODE_API_FUNCTION_LIST), V(NV_ENC_OPEN_ENCODE_SESSION_EX_PARAMS), V(NV_ENC_PRESET_CONFIG), V(NV_ENC_CONFIG),
   V(NV_ENC_INITIALIZE_PARAMS), V(NV_ENC_CREATE_BITSTREAM_BUFFER), V(NV_ENC_REGISTER_RESOURCE), V(NV_ENC_MAP_INPUT_RESOURCE), V(NV_ENC_PIC_PARAMS),
-  V(NV_ENC_LOCK_BITSTREAM), WINARNY_API_VERSION = NVENCAPI_VERSION, WINARNY_INFINITE = NVENC_INFINITE_GOPLENGTH };' \
-    --allowlist-type 'NV_ENCODE_API_FUNCTION_LIST|NV_ENC_(OPEN_ENCODE_SESSION_EX_PARAMS|PRESET_CONFIG|INITIALIZE_PARAMS|CREATE_BITSTREAM_BUFFER|REGISTER_RESOURCE|MAP_INPUT_RESOURCE|PIC_PARAMS|LOCK_BITSTREAM)|winarny_versions'
+  V(NV_ENC_LOCK_BITSTREAM), ANYTUX_API_VERSION = NVENCAPI_VERSION, ANYTUX_INFINITE = NVENC_INFINITE_GOPLENGTH };' \
+    --allowlist-type 'NV_ENCODE_API_FUNCTION_LIST|NV_ENC_(OPEN_ENCODE_SESSION_EX_PARAMS|PRESET_CONFIG|INITIALIZE_PARAMS|CREATE_BITSTREAM_BUFFER|REGISTER_RESOURCE|MAP_INPUT_RESOURCE|PIC_PARAMS|LOCK_BITSTREAM)|anytux_versions'
 make gl '#include <EGL/egl.h>
 #include <EGL/eglext.h>
 #include <GLES3/gl31.h>

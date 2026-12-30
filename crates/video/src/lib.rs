@@ -1,5 +1,5 @@
 //! Decodes video on the GPU for programs that may not use it themselves, such
-//! as the part of Firefox that decodes. `winarny-driver` is the side in there.
+//! as the part of Firefox that decodes. `anytux-driver` is the side in there.
 #![cfg(target_os = "linux")]
 #![allow(non_upper_case_globals)] // the C interfaces' names, in patterns
 

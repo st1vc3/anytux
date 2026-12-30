@@ -3,6 +3,7 @@
 
 use crate::encoder::now;
 use anyhow::{Context, Result, ensure};
+use anytux_proto::{Message, layouts};
 use std::collections::BTreeSet;
 use std::io::Write;
 use std::os::fd::AsFd;
@@ -20,7 +21,6 @@ use wayland_protocols_misc::zwp_virtual_keyboard_v1::client::{
 use wayland_protocols_wlr::virtual_pointer::v1::client::{
     zwlr_virtual_pointer_manager_v1::ZwlrVirtualPointerManagerV1, zwlr_virtual_pointer_v1::ZwlrVirtualPointerV1,
 };
-use winarny_proto::{Message, layouts};
 use xkbcommon::xkb;
 
 struct State;
@@ -144,7 +144,7 @@ impl Input {
         let mut text = keymap.get_as_string(xkb::KEYMAP_FORMAT_TEXT_V1).into_bytes();
         text.push(0);
         let mut file: std::fs::File =
-            rustix::fs::memfd_create("winarny-keymap", rustix::fs::MemfdFlags::CLOEXEC)?.into();
+            rustix::fs::memfd_create("anytux-keymap", rustix::fs::MemfdFlags::CLOEXEC)?.into();
         file.write_all(&text)?;
         self.keyboard
             .keymap(KeymapFormat::XkbV1.into(), file.as_fd(), text.len() as u32);

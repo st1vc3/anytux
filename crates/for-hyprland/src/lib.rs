@@ -1,13 +1,13 @@
-//! Loaded into Hyprland by winarny-session, for three things that Hyprland
+//! Loaded into Hyprland by anytux-session, for three things that Hyprland
 //! expects of a graphics device and driver and that WSL's do differently.
 #![cfg(all(target_os = "linux", target_arch = "x86_64"))]
 
+use anytux_sys::gl::{GBM_BO_USE_RENDERING, gbm_bo, gbm_device};
 use std::arch::naked_asm;
 use std::ffi::{CStr, c_char, c_int, c_void};
 use std::mem::{transmute, zeroed};
 use std::ptr::null_mut;
 use std::sync::OnceLock;
-use winarny_sys::gl::{GBM_BO_USE_RENDERING, gbm_bo, gbm_device};
 
 /// The function that this library hides, looked up once.
 macro_rules! next {

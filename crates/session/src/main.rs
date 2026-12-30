@@ -1,6 +1,6 @@
 //! Runs a Hyprland desktop without a monitor, and the agent in it, until
-//! either ends or whoever started this is gone. `winarny.exe start` runs it:
-//!   wsl -d winarny-arch -u root --exec /usr/lib/winarny/winarny-session
+//! either ends or whoever started this is gone. `anytux.exe start` runs it:
+//!   wsl -d anytux-arch -u root --exec /usr/lib/anytux/anytux-session
 //! The input has the key on its first line, then options as name=value, then
 //! an empty line. After that it only has to stay open.
 //!
@@ -11,7 +11,7 @@
 
 #[cfg(not(target_os = "linux"))]
 fn main() {
-    eprintln!("winarny-session runs on Linux");
+    eprintln!("anytux-session runs on Linux");
     std::process::exit(1);
 }
 
@@ -49,7 +49,7 @@ mod linux {
     const USER: u32 = 1000;
     /// All distros share the folder this is in, so that their programs reach the
     /// desktop's sockets. Only this user may look inside.
-    const RUNTIME: &str = "/mnt/wsl/winarny";
+    const RUNTIME: &str = "/mnt/wsl/anytux";
 
     /// Set when it is time to leave.
     static LEAVE: AtomicBool = AtomicBool::new(false);
@@ -114,7 +114,7 @@ mod linux {
     /// The same for the user, who has to come in again as root for it.
     fn regain(wsl: &str) {
         let own = std::env::var("WSL_DISTRO_NAME").unwrap_or_default();
-        let this = "/usr/lib/winarny/winarny-session";
+        let this = "/usr/lib/anytux/anytux-session";
         if let Err(e) = output(wsl, &["-d", &own, "-u", "root", "--exec", this, "grant"]) {
             eprintln!("programs may be without the GPU: {e:#}");
         }
@@ -348,24 +348,24 @@ mod linux {
             pactl(&[
                 "load-module",
                 "module-null-sink",
-                "sink_name=winarny",
+                "sink_name=anytux",
                 "rate=48000",
                 "channels=2",
                 "sink_properties=device.description=Windows",
             ])?;
-            pactl(&["set-default-sink", "winarny"])?;
+            pactl(&["set-default-sink", "anytux"])?;
             if microphone {
                 pactl(&[
                     "load-module",
                     "module-pipe-source",
-                    "source_name=winarny-mic",
-                    &format!("file={}", dir.join("winarny-mic").display()),
+                    "source_name=anytux-mic",
+                    &format!("file={}", dir.join("anytux-mic").display()),
                     "format=s16le",
                     "rate=48000",
                     "channels=1",
                     "source_properties='device.description=\"Windows microphone\"'",
                 ])?;
-                pactl(&["set-default-source", "winarny-mic"])?;
+                pactl(&["set-default-source", "anytux-mic"])?;
             }
             Ok(())
         }
@@ -388,7 +388,7 @@ mod linux {
     fn invite(here: &Path, runtime: &Path) -> Result<()> {
         let guest = runtime.join("guest");
         fs::create_dir_all(&guest)?;
-        for file in ["enter", "programs", "for-programs.so", "winarny_drv_video.so"] {
+        for file in ["enter", "programs", "for-programs.so", "anytux_drv_video.so"] {
             fs::copy(here.join(file), guest.join(file)).with_context(|| format!("copying {file}"))?;
         }
         Ok(())
@@ -438,7 +438,17 @@ mod linux {
             runtime.as_os_str().as_bytes().starts_with(RUNTIME.as_bytes()),
             "start this as root"
         );
-        let logs = home.join(".local/share/winarny/logs");
+        // From before Anytux had this name.
+        for folder in [".config", ".local/share"] {
+            let (old, new) = (home.join(folder).join("winarny"), home.join(folder).join("anytux"));
+            if old.exists()
+                && !new.exists()
+                && let Err(e) = fs::rename(&old, &new)
+            {
+                eprintln!("{} keeps its old name: {e}", old.display());
+            }
+        }
+        let logs = home.join(".local/share/anytux/logs");
         fs::create_dir_all(&logs)?;
         fs::create_dir_all(home.join(".cache/hyprland"))?; // for Hyprland's crash reports
         if let Err(e) = give_files_a_terminal(&home) {
@@ -470,10 +480,10 @@ mod linux {
                 ("MESA_D3D12_DEFAULT_ADAPTER_NAME", &o.gpu),
                 ("PULSE_SERVER", &pulse), // in place of WSL's own sound
                 ("XDG_DATA_DIRS", &data), // with the programs of other distros
-                ("WINARNY_WSL", &wsl),    // for linux/in.sh
-                ("WINARNY_TERMINAL", &terminal),
-                ("WINARNY_MODE", &mode), // for hyprland.lua, as is the next
-                ("WINARNY_PRELOAD", for_programs.to_str().context("an odd folder")?),
+                ("ANYTUX_WSL", &wsl),     // for linux/in.sh
+                ("ANYTUX_TERMINAL", &terminal),
+                ("ANYTUX_MODE", &mode), // for hyprland.lua, as is the next
+                ("ANYTUX_PRELOAD", for_programs.to_str().context("an odd folder")?),
             ] {
                 std::env::set_var(name, value);
             }
@@ -495,7 +505,7 @@ mod linux {
             eprintln!("no sound: {e:#}");
         }
         // Firefox has this decode video for it.
-        s.start("video", &mut Command::new(here.join("winarny-video")))?;
+        s.start("video", &mut Command::new(here.join("anytux-video")))?;
         s.start(
             "labwc",
             Command::new("labwc").args(["-C", "/nonexistent"]).envs([
@@ -524,7 +534,7 @@ mod linux {
         }
         // Its display socket is there before it listens for commands.
         s.wait(10, "Hyprland's answer", || output("hyprctl", &["version"]).is_ok())?;
-        output("hyprctl", &["output", "create", "headless", "winarny"])?;
+        output("hyprctl", &["output", "create", "headless", "anytux"])?;
         output(
             "hyprctl",
             &["eval", "hl.monitor({ output = \"WAYLAND-1\", disabled = true })"],
@@ -548,7 +558,7 @@ mod linux {
                 Command::new("sh").args(["-c", &o.run]).env("LD_PRELOAD", &for_programs),
             )?;
         }
-        let mut agent = Command::new(here.join("winarny-agent"));
+        let mut agent = Command::new(here.join("anytux-agent"));
         agent.env("LC_ALL", "C.UTF-8"); // it reads what pactl says
         agent.args(["--desktop", "--once", "--listen", &address()?, "--layout", &o.layout]);
         agent.args(["--fps", &o.fps.to_string(), "--bitrate", &o.bitrate.to_string()]);

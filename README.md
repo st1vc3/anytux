@@ -1,4 +1,6 @@
-# Winarny
+# Anytux
+
+*Called Winarny until 0.1.5.*
 
 A real Linux desktop (Arch Linux with Hyprland) in a window on Windows, at up
 to 4K and 240 Hz. Linux runs in WSL 2 and draws on the GPU. Its picture is
@@ -9,7 +11,7 @@ Windows program. Programs of [any other WSL distro](#other-distros) can be in it
 > others yet, or on one without WSL. If something goes wrong, please
 > [open an issue](https://github.com/st1vc3/winarny/issues).
 
-**[Download winarny.exe](https://github.com/st1vc3/winarny/releases/latest/download/winarny.exe)**
+**[Download anytux.exe](https://github.com/st1vc3/winarny/releases/latest/download/anytux.exe)**
 (the [latest release](https://github.com/st1vc3/winarny/releases/latest), for Windows 11 with an NVIDIA graphics card)
 
 Windows may warn you when you open it, because the program isn't signed. If you
@@ -26,7 +28,7 @@ second; the desktop itself ran at 60 here, and can do up to 240.
 
 <img src="docs/launcher.png" width="460" alt="The launcher, with its Start desktop button">
 
-Open `winarny.exe` and press **Start desktop**. If WSL, Arch or programs in it
+Open `anytux.exe` and press **Start desktop**. If WSL, Arch or programs in it
 are missing, the button says **Install** and the window lists what it will do.
 A first installation asks for a Linux user name and a password, and downloads
 about 500 MB. It takes the fastest of Arch's servers, after trying each for a few
@@ -38,10 +40,10 @@ update can't be undone with a button. If something no longer works after one, th
 packages from before may still be in `/var/cache/pacman/pkg`, and `pacman -U`
 installs them again.
 
-**A newer Winarny:** the launcher asks GitHub for one each time it opens, and then shows
+**A newer Anytux:** the launcher asks GitHub for one each time it opens, and then shows
 a button that downloads it, compares its checksum with the one on GitHub, replaces the
 program and opens it again. Without a connection it just doesn't ask. To turn this off,
-change `updates=true` to `updates=false` in `%LOCALAPPDATA%\winarny\settings.txt`, or
+change `updates=true` to `updates=false` in `%LOCALAPPDATA%\anytux\settings.txt`, or
 write that line into a new file there.
 
 Needs an NVIDIA graphics card with a current driver, and Windows 11.
@@ -83,10 +85,10 @@ Needs an NVIDIA graphics card with a current driver, and Windows 11.
   copy and paste in the terminal (`wl-copy`, `wl-paste`), and the Nerd Fonts symbols,
   which the status bar needs for its icons.
 
-Your own Hyprland settings go in `~/.config/winarny/hyprland.lua` in Linux, and those
-for the status bar, which replace Winarny's, in `~/.config/waybar/config.jsonc`. The
-launcher keeps its settings and log in `%LOCALAPPDATA%\winarny`, and the desktop
-keeps logs in `~/.local/share/winarny/logs`.
+Your own Hyprland settings go in `~/.config/anytux/hyprland.lua` in Linux, and those
+for the status bar, which replace Anytux's, in `~/.config/waybar/config.jsonc`. The
+launcher keeps its settings and log in `%LOCALAPPDATA%\anytux`, and the desktop
+keeps logs in `~/.local/share/anytux/logs`.
 
 ### Other distros
 
@@ -108,7 +110,7 @@ desktop's next start.
   takes the GPU from programs that are opened after that, until the desktop's next start.
 - Files copied in another distro's file manager can't be pasted in Windows. Text and
   images can.
-- Taking a distro out of the menu, or uninstalling Winarny, doesn't delete it.
+- Taking a distro out of the menu, or uninstalling Anytux, doesn't delete it.
   `wsl --unregister <name>` does, **with all files in it**.
 
 Tried with Ubuntu 24.04 and 26.04, Debian 13, Fedora 45, openSUSE Tumbleweed and
@@ -119,22 +121,22 @@ AlmaLinux 8, all at once. The others should work the same way.
 Linux asks for the password when you use `sudo`, for example to install a program:
 `sudo pacman -S gimp`. The desktop itself starts without it. **Account** in the
 launcher sets a new password, also if you forgot the old one, or if your Linux
-is from before Winarny asked for one. It doesn't change the user's name.
+is from before Anytux asked for one. It doesn't change the user's name.
 
-Winarny doesn't keep the password. It doesn't protect Linux from others who use your
+Anytux doesn't keep the password. It doesn't protect Linux from others who use your
 Windows account, as `wsl -u root` needs no password.
 
 ### Start menu and uninstalling
 
-Pressing **Install** or **Start desktop** also puts Winarny in the Start menu, for
-your Windows user only. The entry opens a copy in `%LOCALAPPDATA%\Programs\Winarny`,
-so the downloaded file can go. If you open a newer `winarny.exe` from elsewhere and press
+Pressing **Install** or **Start desktop** also puts Anytux in the Start menu, for
+your Windows user only. The entry opens a copy in `%LOCALAPPDATA%\Programs\Anytux`,
+so the downloaded file can go. If you open a newer `anytux.exe` from elsewhere and press
 the button there, it replaces the copy.
 
 To remove it, choose **Uninstall** under *Settings > Apps > Installed apps*, or run
-`.\winarny.exe uninstall`. It asks whether to delete `winarny-arch` too, **with all
+`.\anytux.exe uninstall`. It asks whether to delete `anytux-arch` too, **with all
 files in it**, or to keep it for a later installation. WSL and other distros stay.
-So do copies of `winarny.exe` elsewhere, and shortcuts made by hand.
+So do copies of `anytux.exe` elsewhere, and shortcuts made by hand.
 
 ### Processor and memory
 
@@ -151,22 +153,30 @@ memory=40GB
 It counts for all WSL distros together, and from the next start of WSL.
 `wsl --shutdown` stops it, and closes everything open in every distro.
 
+### If you had Winarny
+
+Winarny updates itself to Anytux like to any newer version. Your settings, your Linux and
+all in it stay; its distro keeps the name `winarny-arch`, so use that wherever this file
+says `anytux-arch`. In Linux, `~/.config/winarny` becomes `~/.config/anytux`, and
+`~/.local/share/winarny` becomes `~/.local/share/anytux`. The old entries in Windows go
+once you press the button in Anytux.
+
 ### From a console
 
 ```powershell
-.\winarny.exe check                              # what is missing
-.\winarny.exe setup                              # install it, without a password for sudo
-.\winarny.exe update                             # update all of Linux
-.\winarny.exe distros                            # other distros there are to add
-.\winarny.exe start --with Debian --terminal Debian | Out-Host   # with its programs
-.\winarny.exe upgrade | Out-Host                 # replace winarny.exe with the newest one
+.\anytux.exe check                              # what is missing
+.\anytux.exe setup                              # install it, without a password for sudo
+.\anytux.exe update                             # update all of Linux
+.\anytux.exe distros                            # other distros there are to add
+.\anytux.exe start --with Debian --terminal Debian | Out-Host   # with its programs
+.\anytux.exe upgrade | Out-Host                 # replace anytux.exe with the newest one
 .\run-desktop.ps1 -Fullscreen -Run "firefox"    # start, and wait for the end
 ```
 
-`run-desktop.ps1` only passes its options to `winarny.exe start`, and exists
+`run-desktop.ps1` only passes its options to `anytux.exe start`, and exists
 because PowerShell doesn't wait for a program without a console.
 
-`.\winarny.exe licenses` prints the licenses of all that is in the program; the
+`.\anytux.exe licenses` prints the licenses of all that is in the program; the
 **Licenses** button shows them too.
 
 ## Limits
@@ -226,7 +236,7 @@ decoding.
 
 | Folder | |
 |---|---|
-| `crates/launcher` | `winarny.exe`: the window, setup and start |
+| `crates/launcher` | `anytux.exe`: the window, setup and start |
 | `crates/host` | The window that shows the desktop, input, sound, clipboard |
 | `crates/proto` | The messages between both sides, and their encryption |
 | `crates/session` | Starts and stops all that the desktop needs in Linux |
@@ -241,13 +251,13 @@ decoding.
 
 ## Build
 
-Everything is built in the `winarny-arch` distro, the Windows program too:
+Everything is built in the `anytux-arch` distro, the Windows program too:
 
 ```powershell
-wsl -d winarny-arch sh ./check.sh
+wsl -d anytux-arch sh ./check.sh
 ```
 
-That builds, tests, lints and puts a new `winarny.exe` here, with the Linux
+That builds, tests, lints and puts a new `anytux.exe` here, with the Linux
 programs inside. It needs these packages, and a Rust toolchain with the
 `x86_64-pc-windows-gnu` target; `env.sh` says where that is kept:
 
@@ -259,12 +269,13 @@ container, and then fails if it changed any code, which means the code wasn't fo
 More tests, for a machine with the GPU:
 
 ```powershell
-wsl -d winarny-arch bash linux/video/test.sh      # compares with CPU decoding
-wsl -d winarny-arch bash linux/video/attack.sh    # tries to break the decoder
+wsl -d anytux-arch bash linux/video/test.sh      # compares with CPU decoding
+wsl -d anytux-arch bash linux/video/attack.sh    # tries to break the decoder
 .\bin\launcher-test.ps1
-.\bin\upgrade-test.ps1                          # a newer Winarny, from a made-up server
+.\bin\upgrade-test.ps1                          # a newer Anytux, from a made-up server
+.\bin\rename-test.ps1 -Old winarny.exe         # from a Winarny, such as 0.1.5, to this
 .\bin\install-test.ps1                           # Start menu and uninstalling, with a made-up user
-wsl -d winarny-arch bash bin/clips.sh             # the clips for the next tests, once
+wsl -d anytux-arch bash bin/clips.sh             # the clips for the next tests, once
 .\bin\browser-test.ps1 'support,v1080' -Seconds 36
 ```
 
@@ -284,9 +295,9 @@ minute, or after a jump, so longer tests there have to be done by hand.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). `winarny.exe` also contains libraries of others, all
+MIT, see [LICENSE](LICENSE). `anytux.exe` also contains libraries of others, all
 under licenses that allow passing it on together with their notices. Those are in
-[THIRD-PARTY.txt](THIRD-PARTY.txt) and in the program itself, so `winarny.exe`
+[THIRD-PARTY.txt](THIRD-PARTY.txt) and in the program itself, so `anytux.exe`
 can be shared as a single file. `check.sh` collects them anew, and stops if a
 library has a license that nobody has looked at yet.
 

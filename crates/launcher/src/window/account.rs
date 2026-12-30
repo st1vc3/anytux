@@ -2,11 +2,11 @@
 
 use super::*;
 use crate::setup::Account;
-use winarny_proto::layouts;
+use anytux_proto::layouts;
 use windows::Win32::UI::Controls::{EM_SETLIMITTEXT, EM_SETSEL};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetFocus, GetKeyboardLayoutNameW};
 
-const CLASS: PCWSTR = w!("winarny-account");
+const CLASS: PCWSTR = w!("anytux-account");
 const OK: usize = 1; // what Enter sends
 const CANCEL: usize = 2; // what Escape sends
 const NAME: usize = 10;
@@ -229,7 +229,7 @@ pub fn ask(owner: HWND, fonts: [HFONT; 3], name: Option<String>) -> Result<Optio
         let window = CreateWindowExW(
             WS_EX_CONTROLPARENT,
             CLASS,
-            w!("Winarny"),
+            w!("Anytux"),
             style,
             (over.left + over.right - width) / 2,
             ((over.top + over.bottom - height) / 2).max(0),

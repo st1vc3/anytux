@@ -9,7 +9,7 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 /// The program that runs another in a distro; see linux/in.sh.
-pub const IN: &str = "/usr/lib/winarny/in";
+pub const IN: &str = "/usr/lib/anytux/in";
 
 /// As the launcher has it too. The names go into commands without quotes.
 pub fn fine_name(name: &str) -> bool {
@@ -120,8 +120,8 @@ mod tests {
         assert_eq!(
             rewrite(entry, "Debian"),
             "[Desktop Entry]\nName=Firefox (Debian)\nName[de]=Feuerfuchs (Debian)\nGenericName=Browser\n\
-             Exec=/usr/lib/winarny/in Debian firefox --name \"a b\" %u\n[Desktop Action new]\nName=New (Debian)\n\
-             Exec=/usr/lib/winarny/in Debian firefox -n\n"
+             Exec=/usr/lib/anytux/in Debian firefox --name \"a b\" %u\n[Desktop Action new]\nName=New (Debian)\n\
+             Exec=/usr/lib/anytux/in Debian firefox -n\n"
         );
     }
 

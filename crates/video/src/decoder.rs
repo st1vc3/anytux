@@ -8,13 +8,13 @@ use crate::protocol::{
     Head, MOST_BYTES, Part, Plain, address, bytes, list, op, padded, receive_all, receive_with, send_all, send_with,
     zero,
 };
+use anytux_sys::va::*;
 use std::collections::HashMap;
 use std::ffi::CStr;
 use std::io::{Error, Result};
 use std::os::fd::{AsRawFd, IntoRawFd, OwnedFd, RawFd};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::ptr::null_mut;
-use winarny_sys::va::*;
 
 const MOST_PROGRAMS: usize = 8;
 const MOST_SURFACES: usize = 512;
@@ -335,7 +335,7 @@ impl Decoder {
                 }
                 // SAFETY: a terminated string that lasts as long as the display.
                 let name = unsafe { CStr::from_ptr(vaQueryVendorString(display)) }.to_string_lossy();
-                out.extend(format!("winarny, using {name}").bytes().take(200));
+                out.extend(format!("anytux, using {name}").bytes().take(200));
             }
             op::PROFILES => {
                 let mut all = room::<VAProfile>(limits[0]);
@@ -607,7 +607,7 @@ fn serve(from: UnixStream) -> Result<()> {
     lock::down()?;
     let mut decoder = Decoder::open()?;
     if decoder.warm_up().is_err() {
-        eprintln!("winarny-video {}: videos will start slowly", std::process::id());
+        eprintln!("anytux-video {}: videos will start slowly", std::process::id());
     }
     let Ok(mut program) = receive_with(from.as_raw_fd(), &mut [0]) else {
         return Ok(()); // the one that hands them over has gone
@@ -679,7 +679,7 @@ pub fn main() -> Result<()> {
         // SAFETY: only children of this process are asked for.
         while let gone @ 1.. = unsafe { libc::waitpid(-1, &mut how, libc::WNOHANG) } {
             if libc::WIFSIGNALED(how) {
-                eprintln!("winarny-video {gone}: stopped by signal {}", libc::WTERMSIG(how));
+                eprintln!("anytux-video {gone}: stopped by signal {}", libc::WTERMSIG(how));
             }
             if ready.as_ref().is_none_or(|(pid, _)| *pid != gone) {
                 programs -= 1;
@@ -709,7 +709,7 @@ pub fn main() -> Result<()> {
                     let fine = match result {
                         Ok(Ok(())) => true,
                         Ok(Err(e)) => {
-                            eprintln!("winarny-video {}: {e}", std::process::id());
+                            eprintln!("anytux-video {}: {e}", std::process::id());
                             false
                         }
                         Err(_) => false,

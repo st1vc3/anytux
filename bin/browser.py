@@ -1,7 +1,7 @@
 # Drives Firefox inside the desktop, over its own Marionette interface, and
 # prints what it finds. For development; bin/browser-test.ps1 starts it.
 import base64,json,os,shutil,socket,subprocess,sys,time
-here=os.path.dirname(os.path.abspath(__file__)); work=os.path.expanduser("~/.local/share/winarny/browser-test")
+here=os.path.dirname(os.path.abspath(__file__)); work=os.path.expanduser("~/.local/share/anytux/browser-test")
 parts=sys.argv[1].split(","); prof=work+"/profile"; shutil.rmtree(prof,ignore_errors=True); os.makedirs(prof)
 prefs={"browser.preonboarding.enabled":False,"browser.aboutwelcome.enabled":False,"browser.shell.checkDefaultBrowser":False,"datareporting.policy.dataSubmissionEnabled":False,
  "toolkit.telemetry.reportingpolicy.firstRun":False,"media.autoplay.default":0,"browser.startup.page":0}
@@ -119,7 +119,7 @@ def stills():
 def killed():
     # The decoder goes away in the middle of a video.
     import threading
-    threading.Timer(4.5,lambda: say("killed the decoder",str(os.system("pkill -KILL -P $(pgrep -xo winarny-video)")))).start()
+    threading.Timer(4.5,lambda: say("killed the decoder",str(os.system("pkill -KILL -P $(pgrep -xo anytux-video)")))).start()
     video("v1080.mp4"); video("v1080.mp4")
 def decoders():
     # What Firefox logged since the last call: GPU or CPU, and giving up on the GPU.
@@ -128,7 +128,7 @@ def decoders():
 def youtube():
     # YT=<video id>, YT_SECONDS=<how long to watch>. Signed out, with only necessary cookies.
     # Some of the page may load forever; the video doesn't wait for that.
-    chrome("const answers={};Services.obs.addObserver({observe(s){try{s.QueryInterface(Ci.nsIHttpChannel);if(/googlevideo/.test(s.URI.host)){const k=s.responseStatus+(s.responseStatus==200?' ok':' '+s.responseStatusText);answers[k]=(answers[k]||0)+1;Services.prefs.setStringPref('winarny.answers',JSON.stringify(answers))}}catch(e){}}},'http-on-examine-response');return 1")
+    chrome("const answers={};Services.obs.addObserver({observe(s){try{s.QueryInterface(Ci.nsIHttpChannel);if(/googlevideo/.test(s.URI.host)){const k=s.responseStatus+(s.responseStatus==200?' ok':' '+s.responseStatusText);answers[k]=(answers[k]||0)+1;Services.prefs.setStringPref('anytux.answers',JSON.stringify(answers))}}catch(e){}}},'http-on-examine-response');return 1")
     cmd("WebDriver:SetTimeouts",pageLoad=9000,script=20000); go=time.time()
     try: cmd("WebDriver:Navigate",url="https://www.youtube.com/watch?v="+os.environ.get("YT","aqz-KE-bpKQ")+"&hl=en"); say("loaded",f"in {time.time()-go:.1f} s")
     except RuntimeError as e: say("loaded",f"not completely: {e}")
@@ -148,7 +148,7 @@ def youtube():
     left=int(os.environ.get("YT_SECONDS","20"))
     while left>0: watch("4K",min(10,left)); left-=10
     say("decoders",decoders()); shot("youtube")
-    answers=lambda: say("answers of the video servers",chrome("return Services.prefs.getStringPref('winarny.answers','none')"))
+    answers=lambda: say("answers of the video servers",chrome("return Services.prefs.getStringPref('anytux.answers','none')"))
     answers()
     say("player",js("const v=document.querySelector('video'),p=document.getElementById('movie_player');return {state:p.getPlayerState(),at:v.currentTime,ready:v.readyState,network:v.networkState,message:[...document.querySelectorAll('.ytp-error,yt-playability-error-supported-renderers,.ytp-offline-slate,tp-yt-paper-toast')].map(e=>e.innerText.trim()).filter(x=>x),automated:navigator.webdriver}"))
     if "YT_MORE" in os.environ:

@@ -1,10 +1,10 @@
-//! What the desktop plays, recorded from the pretend sound card `winarny` that
+//! What the desktop plays, recorded from the pretend sound card `anytux` that
 //! session.sh sets up.
 
 use anyhow::{Context, Result};
+use anytux_proto::{SOUND_FRAME, SOUND_RATE};
 use std::io::Read;
 use std::process::{Child, Command, Stdio};
-use winarny_proto::{SOUND_FRAME, SOUND_RATE};
 
 /// 5 ms.
 const PART: usize = SOUND_RATE as usize / 200 * SOUND_FRAME;
@@ -19,7 +19,7 @@ impl Recorder {
     /// `heard` gets each piece of sound, until it returns false.
     pub fn start(mut heard: impl FnMut(Vec<u8>) -> bool + Send + 'static) -> Result<Recorder> {
         let mut child = Command::new("parec")
-            .args(["--device=winarny.monitor", "--raw", "--format=s16le"])
+            .args(["--device=anytux.monitor", "--raw", "--format=s16le"])
             .args(["--channels=2", "--latency-msec=5", "--process-time-msec=5"])
             .arg(format!("--rate={SOUND_RATE}"))
             .stdin(Stdio::null())

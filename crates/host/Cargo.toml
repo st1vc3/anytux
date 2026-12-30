@@ -1,5 +1,5 @@
 [package]
-name = "winarny-host"
+name = "anytux-host"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
@@ -12,7 +12,7 @@ anyhow = "1"
 png = "0.18"
 
 [target.'cfg(windows)'.dependencies]
-winarny-proto = { path = "../proto" }
+anytux-proto = { path = "../proto" }
 clap = { version = "4", features = ["derive"] }
 
 [target.'cfg(windows)'.dependencies.windows]

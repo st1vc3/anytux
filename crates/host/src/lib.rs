@@ -32,12 +32,12 @@ mod app {
     use crate::stats::{Clock, Stats};
     use crate::{clipboard, input, microphone, sound};
     use anyhow::{Context, Result, bail};
+    use anytux_proto::secure::{self, Key};
+    use anytux_proto::{Message, VERSION};
     use clap::Parser;
     use std::net::TcpStream;
     use std::sync::mpsc::{self, TryRecvError};
     use std::time::Duration;
-    use winarny_proto::secure::{self, Key};
-    use winarny_proto::{Message, VERSION};
     use windows::Win32::Foundation::{HANDLE, WAIT_OBJECT_0};
     use windows::Win32::System::Performance::{QueryPerformanceCounter, QueryPerformanceFrequency};
     use windows::Win32::System::Threading::{CreateEventW, SetEvent};

@@ -1,14 +1,14 @@
 //! The program people start. Without arguments it is a window with a button
 //! that starts the desktop, or first installs what that needs. The same
 //! program does each of these when it is told to, in a process of its own:
-//!   winarny setup    installs what is missing
-//!   winarny add      gets another distro ready for the desktop
-//!   winarny update   updates all of Linux
-//!   winarny upgrade  replaces itself with the newest release
-//!   winarny start    runs the desktop
-//!   winarny show     is the window that shows the desktop
-//!   winarny uninstall removes it again
-//!   winarny licenses prints the licenses of all that is inside
+//!   anytux setup    installs what is missing
+//!   anytux add      gets another distro ready for the desktop
+//!   anytux update   updates all of Linux
+//!   anytux upgrade  replaces itself with the newest release
+//!   anytux start    runs the desktop
+//!   anytux show     is the window that shows the desktop
+//!   anytux uninstall removes it again
+//!   anytux licenses prints the licenses of all that is inside
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 #[cfg(windows)]
@@ -48,27 +48,27 @@ mod app {
     use clap::{Parser, Subcommand};
     use windows::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole, GetStdHandle, STD_OUTPUT_HANDLE};
 
-    /// Winarny's license, and the notices that others' work in it asks for.
+    /// Anytux's license, and the notices that others' work in it asks for.
     pub const LICENSES: &str = concat!(
-        "Winarny\n\n",
+        "Anytux\n\n",
         include_str!("../../../LICENSE"),
         "\n",
         include_str!("../../../THIRD-PARTY.txt")
     );
 
     #[derive(Parser)]
-    #[command(name = "winarny", version)]
+    #[command(name = "anytux", version)]
     struct Args {
         #[command(subcommand)]
         what: Option<What>,
-        /// The WSL distro to use.
-        #[arg(long, global = true, default_value = "winarny-arch")]
-        distro: String,
+        /// The WSL distro to use, if not Anytux's own.
+        #[arg(long, global = true)]
+        distro: Option<String>,
         /// For tests: a program in place of wsl.exe.
         #[arg(long, global = true, hide = true)]
         wsl: Option<std::path::PathBuf>,
         /// For tests: another name in the Start menu, or none for no entry.
-        #[arg(long, global = true, hide = true, default_value = "Winarny")]
+        #[arg(long, global = true, hide = true, default_value = "Anytux")]
         entry: String,
         /// For tests: a server in place of GitHub.
         #[arg(long, global = true, hide = true)]
@@ -102,15 +102,15 @@ mod app {
         Distros,
         /// Update Arch and all programs in it.
         Update,
-        /// Replace this program with the newest Winarny.
+        /// Replace this program with the newest Anytux.
         Upgrade,
         /// Say what is missing.
         Check,
         /// Run the desktop.
         Start(start::Options),
-        /// Remove Winarny, and its Linux if you want.
+        /// Remove Anytux, and its Linux if you want.
         Uninstall,
-        /// Print the licenses of Winarny and all that is inside.
+        /// Print the licenses of Anytux and all that is inside.
         Licenses,
         /// Show a desktop that runs already.
         #[command(disable_help_flag = true)]
@@ -160,7 +160,7 @@ mod app {
             setup::Check::Ready(_) => {}
             setup::Check::Cannot(why) => anyhow::bail!(why),
             setup::Check::Needs(_) => {
-                println!("Error: Linux has to be set up first. Open winarny.exe, or run: winarny setup");
+                println!("Error: Linux has to be set up first. Open anytux.exe, or run: anytux setup");
                 return Ok(start::NEEDS_SETUP);
             }
         }
@@ -186,13 +186,19 @@ mod app {
         }
         if std::env::args_os().nth(1).is_some_and(|a| a == "show") {
             args.next();
-            return result(winarny_host::run(args).map(|()| 0));
+            return result(anytux_host::run(args).map(|()| 0));
         }
         let args = Args::parse();
         let wsl = Wsl::new(args.distro, args.wsl);
+        // An older version that replaced itself with this one says it so.
+        let entry = if args.entry == install::OLD_NAME {
+            "Anytux".into()
+        } else {
+            args.entry
+        };
         let releases = upgrade::Releases::new(args.releases, args.own_version.as_deref());
         match args.what {
-            None => match window::main(wsl, args.entry, releases, args.upgraded) {
+            None => match window::main(wsl, entry, releases, args.upgraded) {
                 Ok(()) => 0,
                 Err(e) => {
                     window::complain(&format!("{e:#}"));
@@ -215,7 +221,7 @@ mod app {
                 }
                 0
             }
-            Some(What::Uninstall) => install::remove(&wsl, &args.entry),
+            Some(What::Uninstall) => install::remove(&wsl, &entry),
             Some(What::Licenses) => {
                 use std::io::Write;
                 // Whoever reads this may stop early, which is no error.

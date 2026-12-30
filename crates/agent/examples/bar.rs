@@ -109,7 +109,7 @@ mod linux {
         let (back_view, bar_view) = (views.get_viewport(&back, &qh, ()), views.get_viewport(&bar, &qh, ()));
         let window = shell.get_xdg_surface(&back, &qh, ());
         let top = window.get_toplevel(&qh, ());
-        top.set_title("winarny bar".into());
+        top.set_title("anytux bar".into());
         top.set_fullscreen(None);
         back.commit();
 

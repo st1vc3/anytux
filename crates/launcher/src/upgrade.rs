@@ -1,4 +1,4 @@
-//! Finds a newer Winarny among the releases on GitHub, and puts it in the
+//! Finds a newer Anytux among the releases on GitHub, and puts it in the
 //! place of the program that runs.
 
 use crate::servers::{curl, load, sha256};
@@ -8,7 +8,7 @@ use std::time::Duration;
 
 pub const PAGE: &str = "https://github.com/st1vc3/winarny/releases";
 const LIST: &str = "https://api.github.com/repos/st1vc3/winarny/releases";
-const PROGRAM: &str = "winarny.exe";
+const PROGRAM: &str = "anytux.exe";
 
 type Version = (u32, u32, u32);
 
@@ -104,9 +104,9 @@ impl Releases {
 
     /// Replaces the program that runs. The next start is the newer one.
     pub fn upgrade(&self) -> Result<()> {
-        println!("> Looking for a newer Winarny");
+        println!("> Looking for a newer Anytux");
         let Some(release) = self.newer()? else {
-            println!("> This is the newest Winarny already.");
+            println!("> This is the newest Anytux already.");
             return Ok(());
         };
         let own = std::env::current_exe()?;
@@ -114,15 +114,15 @@ impl Releases {
         // Tried first, as curl.exe wouldn't say much about it.
         std::fs::File::create(&new).with_context(|| {
             let folder = own.parent().unwrap_or(&own).display();
-            format!("Winarny can't write into its folder {folder}. Download the new one from {PAGE}")
+            format!("Anytux can't write into its folder {folder}. Download the new one from {PAGE}")
         })?;
-        println!("> Downloading Winarny {}", release.name());
+        println!("> Downloading Anytux {}", release.name());
         let done = self.fetch(&release, &new).and_then(|()| replace(&own, &new));
         if done.is_err() {
             let _ = std::fs::remove_file(&new);
         }
         done?;
-        println!("> Winarny is now {}.", release.name());
+        println!("> Anytux is now {}.", release.name());
         Ok(())
     }
 
@@ -143,7 +143,7 @@ impl Releases {
     }
 }
 
-/// The same path with something added: winarny.exe.old
+/// The same path with something added: anytux.exe.old
 fn beside(program: &Path, what: &str) -> PathBuf {
     let mut name = program.as_os_str().to_owned();
     name.push(format!(".{what}"));
@@ -154,10 +154,10 @@ fn beside(program: &Path, what: &str) -> PathBuf {
 fn replace(own: &Path, new: &Path) -> Result<()> {
     let old = beside(own, "old");
     let _ = std::fs::remove_file(&old);
-    std::fs::rename(own, &old).context("moving the old Winarny away")?;
+    std::fs::rename(own, &old).context("moving the old Anytux away")?;
     if let Err(e) = std::fs::rename(new, own) {
-        std::fs::rename(&old, own).with_context(|| format!("the old Winarny is now {}", old.display()))?;
-        return Err(e).context("putting the new Winarny in place");
+        std::fs::rename(&old, own).with_context(|| format!("the old Anytux is now {}", old.display()))?;
+        return Err(e).context("putting the new Anytux in place");
     }
     Ok(())
 }
@@ -186,8 +186,8 @@ mod tests {
 
     fn answer(tag: &str, digest: &str) -> String {
         format!(
-            r#"{{ "url": "x", "tag_name": "{tag}", "name": "Winarny", "assets": [ {{ "name": "other.txt", "size": 1,
-            "digest": "sha256:0" }}, {{ "url": "y", "name": "winarny.exe", "uploader": {{ "id": 1 }},
+            r#"{{ "url": "x", "tag_name": "{tag}", "name": "Anytux", "assets": [ {{ "name": "other.txt", "size": 1,
+            "digest": "sha256:0" }}, {{ "url": "y", "name": "anytux.exe", "uploader": {{ "id": 1 }},
             "size": 3883520, "digest": {digest}, "download_count": 0 }} ],
             "body": "\"tag_name\": \"v9.9.9\"" }}"#
         )
@@ -215,7 +215,7 @@ mod tests {
 
     #[test]
     fn programs_are_replaced() {
-        let folder = std::env::temp_dir().join(format!("winarny-replace-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("anytux-replace-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let (own, text) = (folder.join(PROGRAM), |p: &Path| std::fs::read_to_string(p).unwrap());
         let new = beside(&own, "new");

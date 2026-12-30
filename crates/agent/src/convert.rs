@@ -4,6 +4,7 @@
 //! here, so a trip through memory is needed.
 
 use anyhow::{Result, bail, ensure};
+use anytux_sys::gl::*;
 use std::collections::VecDeque;
 use std::ffi::{CStr, c_void};
 use std::fs::File;
@@ -11,7 +12,6 @@ use std::marker::PhantomData;
 use std::mem::transmute;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::ptr::{null, null_mut};
-use winarny_sys::gl::*;
 
 /// The compositor draws into these.
 const PICTURES: usize = 4;

@@ -22,13 +22,23 @@ pub struct Output {
 }
 
 impl Wsl {
-    pub fn new(distro: String, instead: Option<PathBuf>) -> Wsl {
+    /// Without a name for the distro it is ours.
+    pub fn new(distro: Option<String>, instead: Option<PathBuf>) -> Wsl {
         let system = std::env::var("SystemRoot").unwrap_or(r"C:\Windows".into());
-        Wsl {
+        let mut wsl = Wsl {
             real: instead.is_none(),
             exe: instead.unwrap_or_else(|| PathBuf::from(system).join(r"System32\wsl.exe")),
-            distro,
-        }
+            distro: String::new(),
+        };
+        wsl.distro = distro.unwrap_or_else(|| {
+            let there = if wsl.exe.exists() {
+                crate::setup::distros(&wsl).unwrap_or_default()
+            } else {
+                Vec::new()
+            };
+            own_distro(&there).into()
+        });
+        wsl
     }
 
     pub fn command(&self) -> Command {
@@ -73,6 +83,20 @@ impl Wsl {
             bail!("{}", explain(&out.text));
         }
         Ok(out.text)
+    }
+}
+
+pub const DISTRO: &str = "anytux-arch";
+/// The one from before Anytux had this name. WSL can't rename it, so it is used
+/// as it is.
+pub const OLD_DISTRO: &str = "winarny-arch";
+
+fn own_distro(there: &[String]) -> &'static str {
+    let has = |name: &str| there.iter().any(|d| d.eq_ignore_ascii_case(name));
+    if !has(DISTRO) && has(OLD_DISTRO) {
+        OLD_DISTRO
+    } else {
+        DISTRO
     }
 }
 
@@ -147,6 +171,15 @@ pub fn version(text: &str) -> Option<(u32, u32, u32)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_old_distro_is_used_on() {
+        let there = |names: &[&str]| own_distro(&names.iter().map(|n| n.to_string()).collect::<Vec<_>>());
+        assert_eq!(there(&[]), DISTRO);
+        assert_eq!(there(&["Debian"]), DISTRO);
+        assert_eq!(there(&["Debian", OLD_DISTRO]), OLD_DISTRO);
+        assert_eq!(there(&[OLD_DISTRO, DISTRO]), DISTRO);
+    }
 
     #[test]
     fn versions_are_found_in_any_language() {

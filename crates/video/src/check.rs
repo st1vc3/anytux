@@ -2,9 +2,9 @@
 //! checked before Mesa, which mostly doesn't, gets to see it.
 
 use crate::protocol::{Part, padded, read, write};
+use anytux_sys::va::*;
 use std::mem::size_of;
 use std::ops::Range;
-use winarny_sys::va::*;
 
 /// What the buffers of a codec look like.
 pub struct Codec {

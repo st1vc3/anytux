@@ -1,12 +1,12 @@
 [package]
-name = "winarny-for-hyprland"
+name = "anytux-for-hyprland"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
 description = "Loaded into Hyprland so that it runs on WSL"
 
 [lib]
-name = "winarny_for_hyprland"
+name = "anytux_for_hyprland"
 crate-type = ["cdylib"]
 test = false
 
@@ -15,4 +15,4 @@ workspace = true
 
 [dependencies]
 libc = "0.2"
-winarny-sys = { path = "../sys" }
+anytux-sys = { path = "../sys" }

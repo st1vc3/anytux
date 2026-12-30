@@ -7,7 +7,7 @@ use rustix::fs::{Mode, OFlags};
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, Command, Stdio};
 
-const SOURCE: &str = "winarny-mic";
+const SOURCE: &str = "anytux-mic";
 /// How much sound may wait in the pipe: a page is 43 ms, and the least.
 const ROOM: usize = 4096;
 
@@ -109,9 +109,9 @@ mod tests {
 
     #[test]
     fn the_right_line_is_found() {
-        let list = "58\twinarny.monitor\tPipeWire\ts16le 2ch\tRUNNING\n7\twinarny-mic\tPipeWire\n";
-        assert_eq!(field(list, 1, "winarny-mic", 0).as_deref(), Some("7"));
-        assert_eq!(field(list, 1, "winarny", 0), None);
+        let list = "58\tanytux.monitor\tPipeWire\ts16le 2ch\tRUNNING\n7\tanytux-mic\tPipeWire\n";
+        assert_eq!(field(list, 1, "anytux-mic", 0).as_deref(), Some("7"));
+        assert_eq!(field(list, 1, "anytux", 0), None);
         assert_eq!(field("", 1, "7", 0), None);
     }
 }

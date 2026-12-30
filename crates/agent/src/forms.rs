@@ -1,7 +1,7 @@
 //! The forms in which Linux programs put images and files on the clipboard.
 
-use winarny_proto::Clip;
-use winarny_proto::paths::{to_linux, to_send};
+use anytux_proto::Clip;
+use anytux_proto::paths::{to_linux, to_send};
 
 /// The names text goes by, best first.
 pub const TEXT: [&str; 4] = ["text/plain;charset=utf-8", "UTF8_STRING", "text/plain", "TEXT"];

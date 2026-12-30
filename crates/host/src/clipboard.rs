@@ -3,10 +3,10 @@
 //! there can't replace what is on this clipboard.
 
 use crate::image::{Image, MAX_PIXELS};
+use anytux_proto::paths::to_windows;
+use anytux_proto::{Clip, MAX_FILES, MAX_IMAGE, MAX_TEXT, Message};
 use std::sync::mpsc::{Receiver, Sender};
 use std::time::{Duration, Instant};
-use winarny_proto::paths::to_windows;
-use winarny_proto::{Clip, MAX_FILES, MAX_IMAGE, MAX_TEXT, Message};
 use windows::Win32::Foundation::{GlobalFree, HANDLE, HGLOBAL, HWND};
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::DataExchange::*;

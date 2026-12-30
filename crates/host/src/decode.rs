@@ -2,8 +2,8 @@
 //! use the graphics card's video engine whoever made it.
 
 use anyhow::{Context, Result, bail};
+use anytux_proto::Codec;
 use std::mem::ManuallyDrop;
-use winarny_proto::Codec;
 use windows::Win32::Graphics::Direct3D11::{ID3D11Device, ID3D11Texture2D};
 use windows::Win32::Media::MediaFoundation::*;
 use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoTaskMemFree};

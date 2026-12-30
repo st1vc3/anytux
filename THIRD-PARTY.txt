@@ -1,4 +1,4 @@
-winarny.exe contains the following work of others. Where they offer several
+anytux.exe contains the following work of others. Where they offer several
 licenses to choose from, the MIT license is used. The terms of Apache-2.0 are at
 the end.
 

@@ -11,8 +11,8 @@ permissions:
 
 jobs:
   check:
-    # check.sh, as it runs in the winarny-arch WSL distro: the Linux programs,
-    # winarny.exe cross-built with mingw, the tests and clippy. The GPU tests
+    # check.sh, as it runs in the anytux-arch WSL distro: the Linux programs,
+    # anytux.exe cross-built with mingw, the tests and clippy. The GPU tests
     # in the README need a Windows machine with the graphics card.
     runs-on: ubuntu-latest
     container: archlinux:latest
@@ -23,13 +23,13 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            ~/.local/share/winarny/cargo/registry
-            ~/.local/share/winarny/cargo/git
-            ~/.local/share/winarny/target
-            ~/.local/share/winarny/target-win
-            ~/.local/share/winarny/target-lint
-          key: winarny-${{ hashFiles('Cargo.lock') }}
-          restore-keys: winarny-
+            ~/.local/share/anytux/cargo/registry
+            ~/.local/share/anytux/cargo/git
+            ~/.local/share/anytux/target
+            ~/.local/share/anytux/target-win
+            ~/.local/share/anytux/target-lint
+          key: anytux-${{ hashFiles('Cargo.lock') }}
+          restore-keys: anytux-
       - run: . ./env.sh && rustup default stable && rustup component add clippy rustfmt && rustup target add x86_64-pc-windows-gnu
       - run: sh ./check.sh
       # THIRD-PARTY.txt names the Rust version and every crate's: check.sh

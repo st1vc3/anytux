@@ -88,7 +88,7 @@ fn begin(conn: &TcpStream, key: &Key, host: bool) -> io::Result<HandshakeState> 
     conn.set_write_timeout(Some(PATIENCE))?;
     let params = PATTERN.parse().expect("a known pattern");
     let make = || {
-        let builder = Builder::new(params).prologue(b"winarny")?.psk(0, &key.0)?;
+        let builder = Builder::new(params).prologue(b"anytux")?.psk(0, &key.0)?;
         if host {
             builder.build_initiator()
         } else {

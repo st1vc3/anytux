@@ -1,5 +1,5 @@
 [package]
-name = "winarny-session"
+name = "anytux-session"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true

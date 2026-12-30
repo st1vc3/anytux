@@ -1,4 +1,4 @@
-# Build output. winarny.exe and the test programs come from check.sh.
+# Build output. anytux.exe and the test programs come from check.sh.
 /target/
 *.exe
 __pycache__/
