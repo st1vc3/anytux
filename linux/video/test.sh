@@ -25,9 +25,10 @@ make av1-tile-groups.mp4 1920x1080 yuv420p libaom-av1 -cpu-used 8 -usage realtim
 make vp9-tiles.webm 3840x2160 yuv420p libvpx-vp9 -deadline realtime -cpu-used 8 -row-mt 1 -threads 4 -tile-columns 3 -b:v 20M
 wait
 export LD_LIBRARY_PATH=/usr/lib/wsl/lib GALLIUM_DRIVER=d3d12 MESA_D3D12_DEFAULT_ADAPTER_NAME=${WINARNY_GPU:-NVIDIA}
-export XDG_RUNTIME_DIR=$(mktemp -d) LIBVA_DRIVERS_PATH=$T LIBVA_DRIVER_NAME=winarny LIBVA_MESSAGING_LEVEL=1
+XDG_RUNTIME_DIR=$(mktemp -d) || exit
+export XDG_RUNTIME_DIR LIBVA_DRIVERS_PATH=$T LIBVA_DRIVER_NAME=winarny LIBVA_MESSAGING_LEVEL=1
 $T/winarny-video & server=$!
 trap 'kill $server; rm -r $XDG_RUNTIME_DIR' EXIT
-for i in $(seq 40); do [ -S $XDG_RUNTIME_DIR/winarny-video ] && break; sleep .05; done; sleep ${READY:-8} # as in the desktop, it was started earlier
+for _ in $(seq 40); do [ -S $XDG_RUNTIME_DIR/winarny-video ] && break; sleep .05; done; sleep ${READY:-8} # as in the desktop, it was started earlier
 if [ $# = 0 ]; then set -- $T/*.mp4 $T/*.webm; else set -- "${@/#/$T/}"; fi
 timeout ${LIMIT:-60} $T/test "$@"; r=$?; echo "exit $r"; exit $r

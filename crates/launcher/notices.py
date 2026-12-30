@@ -14,7 +14,8 @@ def run(*args):
 
 
 def read(path):
-    return open(path, encoding="utf-8").read()
+    with open(path, encoding="utf-8") as f:
+        return f.read()
 
 
 def pick(names):
