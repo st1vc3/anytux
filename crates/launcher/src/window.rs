@@ -1,13 +1,16 @@
 //! The window with the button.
 
 mod account;
+mod choice;
 
+use crate::guests::Lists;
 use crate::progress::{Pace, Progress, read};
 use crate::setup::{Account, Check, Need, check, suggested_name};
 use crate::start::{NEEDS_SETUP, reason};
 use crate::upgrade::{Release, Releases, clean_up};
 use crate::wsl::{NO_CONSOLE, Wsl};
 use anyhow::{Context, Result};
+use choice::{Choice, Pick};
 use std::cell::RefCell;
 use std::fs::File;
 use std::io::Write;
@@ -34,6 +37,7 @@ const START: usize = 1; // also what Enter presses
 const FULLSCREEN: usize = 10;
 const FIREFOX: usize = 11;
 const MICROPHONE: usize = 12;
+const DISTROS: usize = 13;
 const LICENSES: usize = 20;
 const ACCOUNT: usize = 21;
 const UPDATE: usize = 22;
@@ -72,6 +76,7 @@ struct Launcher {
     firefox: HWND,
     microphone: HWND,
     account: HWND,
+    distros: HWND,
     update: HWND,
     /// Only there once a newer Winarny is found.
     upgrade: HWND,
@@ -87,6 +92,12 @@ struct Launcher {
     folder: PathBuf,
     /// What a look at what is installed will find.
     checked: Option<Receiver<Check>>,
+    choice: Choice,
+    lists: Lists,
+    /// What a look at the distros there are will find.
+    listed: Option<Receiver<Lists>>,
+    /// The one that is being added.
+    adding: Option<String>,
     state: State,
     note: String,
     /// What to say once the setup that runs is through; None for its last step.
@@ -177,7 +188,14 @@ impl Launcher {
             };
             return Ok(State::Installing(child));
         }
+        let choice = self.choice.clone();
         let mut args = vec!["start"];
+        for distro in &choice.distros {
+            args.extend(["--with", distro]);
+        }
+        if !choice.terminal.is_empty() {
+            args.extend(["--terminal", &choice.terminal]);
+        }
         if self.full {
             args.push("--fullscreen");
         }
@@ -206,6 +224,34 @@ impl Launcher {
         let (wsl, (tell, checked)) = (self.wsl.clone(), channel());
         std::thread::spawn(move || tell.send(check(&wsl)));
         self.checked = Some(checked);
+    }
+
+    /// Looks which distros there are, for which WSL asks the internet.
+    fn list(&mut self) {
+        let (wsl, (tell, listed)) = (self.wsl.clone(), channel());
+        std::thread::spawn(move || tell.send(crate::guests::lists(&wsl)));
+        self.listed = Some(listed);
+    }
+
+    /// Adds a distro, which is installed first if there is an account for it.
+    fn add(&mut self, name: String, account: Option<Account>) {
+        if self.busy() {
+            return;
+        }
+        self.step.clear();
+        self.progress = None;
+        self.doing = if account.is_some() { "Installing" } else { "Looking" };
+        self.done = Some("The distro was added. Its programs are in the desktop from the next start.");
+        let mut args = vec!["add", &name];
+        if account.is_some() {
+            args.push("--account");
+        }
+        self.state = match self.spawn(&args, account.map(|a| a.to_lines())) {
+            Ok(child) => State::Installing(child),
+            Err(e) => State::Failed(format!("{e:#}")),
+        };
+        self.adding = Some(name);
+        self.refresh();
     }
 
     fn busy(&self) -> bool {
@@ -297,11 +343,20 @@ impl Launcher {
             _ => &mut self.mic,
         };
         *choice = !*choice;
+        self.keep();
+    }
+
+    fn keep(&self) {
         // Not worth a message if it can't be kept.
         let _ = std::fs::create_dir_all(&self.folder);
         let kept = format!(
-            "fullscreen={}\nfirefox={}\nmicrophone={}\nupdates={}\n",
-            self.full, self.fox, self.mic, self.seek
+            "fullscreen={}\nfirefox={}\nmicrophone={}\nupdates={}\ndistros={}\nterminal={}\n",
+            self.full,
+            self.fox,
+            self.mic,
+            self.seek,
+            self.choice.distros.join(","),
+            self.choice.terminal
         );
         let _ = std::fs::write(self.settings(), kept);
         self.refresh();
@@ -327,6 +382,11 @@ impl Launcher {
             self.newer = None;
             self.offer(&release);
         }
+        if let Some(lists) = self.listed.as_ref().and_then(|l| l.try_recv().ok()) {
+            self.listed = None;
+            self.lists = lists;
+            self.refresh();
+        }
         let installing = matches!(self.state, State::Installing(_));
         let (State::Installing(child) | State::Starting(child) | State::Running(child)) = &mut self.state else {
             return None;
@@ -337,6 +397,14 @@ impl Launcher {
                 // The new one opens when this is closed.
                 // SAFETY: our own window.
                 let _ = unsafe { PostMessageW(Some(self.window), WM_CLOSE, WPARAM(0), LPARAM(0)) };
+            }
+            if let Some(name) = self.adding.take() {
+                // Also if that failed, as it may be there by now.
+                self.list();
+                if status.success() {
+                    self.choice.add(&name);
+                    self.keep();
+                }
             }
             self.state = if status.success() {
                 self.note = match (installing, self.done) {
@@ -417,6 +485,10 @@ impl Launcher {
                 let _ = EnableWindow(button, free);
                 let _ = InvalidateRect(Some(button), None, true);
             }
+            let _ = SetWindowTextW(self.distros, &HSTRING::from(self.choice.describe()));
+            let known = self.checked.is_none() && self.listed.is_none();
+            let _ = EnableWindow(self.distros, free && known && !matches!(self.state, State::Lacking(_)));
+            let _ = InvalidateRect(Some(self.distros), None, true);
             // Only once it is known whether there is a user already.
             let _ = EnableWindow(self.account, free && self.checked.is_none());
             let _ = InvalidateRect(Some(self.account), None, true);
@@ -477,7 +549,7 @@ impl Launcher {
             for (text, font, color, area, format) in [
                 ("Winarny", 0, BRIGHT, [28, 20, 220, 36], DT_SINGLELINE),
                 (&*status, 2, tone, STATUS, DT_WORDBREAK | DT_END_ELLIPSIS),
-                (hint, 2, DIM, [28, 250, 404, 42], DT_WORDBREAK),
+                (hint, 2, DIM, [28, 300, 404, 42], DT_WORDBREAK),
             ] {
                 SelectObject(dc, self.fonts[font].into());
                 SetTextColor(dc, color);
@@ -575,6 +647,34 @@ fn press(window: HWND, button: usize) {
     with(|l| l.press_start(account));
 }
 
+/// Shows the menu of distros and does what was picked.
+fn choose(window: HWND) {
+    let Some((button, choice, lists, fonts)) = with(|l| (l.distros, l.choice.clone(), l.lists.clone(), l.fonts)) else {
+        return;
+    };
+    let pick = match choice::ask(window, button, &choice, &lists) {
+        Ok(Some(pick)) => pick,
+        Ok(None) => return,
+        Err(e) => return complain(&format!("{e:#}")),
+    };
+    let change = |f: &dyn Fn(&mut Choice)| {
+        with(|l| {
+            f(&mut l.choice);
+            l.keep();
+        });
+    };
+    match pick {
+        Pick::Remove(name) => change(&|c| c.remove(&name)),
+        Pick::Terminal(name) => change(&|c| c.terminal.clone_from(&name)),
+        Pick::Add(name) => _ = with(|l| l.add(name, None)),
+        Pick::Install(name) => match account::ask(window, fonts, Some(suggested_name())) {
+            Ok(Some(account)) => _ = with(|l| l.add(name, Some(account))),
+            Ok(None) => {}
+            Err(e) => complain(&format!("{e:#}")),
+        },
+    }
+}
+
 fn with<T>(f: impl FnOnce(&mut Launcher) -> T) -> Option<T> {
     // Windows may call back in the middle of a call of ours; what it then
     // asks for comes again, or is Windows' to answer.
@@ -586,6 +686,7 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
         WM_COMMAND => {
             match w.0 & 0xffff {
                 button @ (START | ACCOUNT) => press(window, button),
+                DISTROS => choose(window),
                 UPGRADE => _ = with(Launcher::press_upgrade),
                 UPDATE => _ = with(Launcher::press_update),
                 LICENSES => _ = with(|l| l.show_licenses()),
@@ -655,7 +756,7 @@ pub fn main(wsl: Wsl, entry: String, releases: Releases, upgraded: bool) -> Resu
         let style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN;
         let mut size = RECT {
             right: scale(460),
-            bottom: scale(308),
+            bottom: scale(358),
             ..Default::default()
         };
         AdjustWindowRectExForDpi(&mut size, style, false, WS_EX_CONTROLPARENT, dpi)?;
@@ -716,9 +817,10 @@ pub fn main(wsl: Wsl, entry: String, releases: Releases, upgraded: bool) -> Resu
             fullscreen: button(FULLSCREEN, [28, 196, 128, 40])?,
             microphone: button(MICROPHONE, [166, 196, 128, 40])?,
             firefox: button(FIREFOX, [304, 196, 128, 40])?,
+            distros: button(DISTROS, [28, 246, 404, 40])?,
             update: button(UPDATE, [156, 24, 100, 28])?,
             account: button(ACCOUNT, [264, 24, 80, 28])?,
-            upgrade: button(UPGRADE, [28, 304, 404, 40])?,
+            upgrade: button(UPGRADE, [28, 354, 404, 40])?,
             releases,
             newer: None,
             upgrading: false,
@@ -727,6 +829,10 @@ pub fn main(wsl: Wsl, entry: String, releases: Releases, upgraded: bool) -> Resu
             entry,
             folder: PathBuf::from(local).join("winarny"),
             checked: None,
+            choice: Choice::default(),
+            lists: Lists::default(),
+            listed: None,
+            adding: None,
             step: String::new(),
             progress: None,
             pace: Pace::default(),
@@ -736,7 +842,7 @@ pub fn main(wsl: Wsl, entry: String, releases: Releases, upgraded: bool) -> Resu
             note: if upgraded {
                 format!("Winarny was updated. This is {}.", env!("CARGO_PKG_VERSION"))
             } else {
-                "Arch Linux with Hyprland, in a window of its own.".into()
+                "A Linux desktop in a window, with the programs of any distro.".into()
             },
             full: true,
             fox: false,
@@ -751,6 +857,7 @@ pub fn main(wsl: Wsl, entry: String, releases: Releases, upgraded: bool) -> Resu
             launcher.full = !kept.contains("fullscreen=false");
             launcher.fox = kept.contains("firefox=true");
             launcher.mic = !kept.contains("microphone=false");
+            launcher.choice = Choice::read(&kept);
             launcher.seek = !kept.contains("updates=false");
         }
         let _ = ShowWindow(launcher.upgrade, SW_HIDE);
@@ -758,6 +865,7 @@ pub fn main(wsl: Wsl, entry: String, releases: Releases, upgraded: bool) -> Resu
             launcher.seek();
         }
         launcher.check();
+        launcher.list();
         launcher.refresh();
         let start = launcher.start;
         LAUNCHER.set(Some(launcher));

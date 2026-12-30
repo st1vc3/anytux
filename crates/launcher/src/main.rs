@@ -2,6 +2,7 @@
 //! that starts the desktop, or first installs what that needs. The same
 //! program does each of these when it is told to, in a process of its own:
 //!   winarny setup    installs what is missing
+//!   winarny add      gets another distro ready for the desktop
 //!   winarny update   updates all of Linux
 //!   winarny upgrade  replaces itself with the newest release
 //!   winarny start    runs the desktop
@@ -10,6 +11,8 @@
 //!   winarny licenses prints the licenses of all that is inside
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+#[cfg(windows)]
+mod guests;
 #[cfg(windows)]
 mod install;
 #[cfg(windows)]
@@ -41,7 +44,7 @@ fn main() {
 #[cfg(windows)]
 mod app {
     use crate::wsl::Wsl;
-    use crate::{install, setup, start, upgrade, window};
+    use crate::{guests, install, setup, start, upgrade, window};
     use clap::{Parser, Subcommand};
     use windows::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole, GetStdHandle, STD_OUTPUT_HANDLE};
 
@@ -87,6 +90,16 @@ mod app {
             #[arg(long)]
             account: bool,
         },
+        /// Install another WSL distro, or look whether one that is there can be
+        /// used, so that `start --with` can have its programs in the desktop.
+        Add {
+            name: String,
+            /// Read a user name and a password for it, as for `setup`.
+            #[arg(long)]
+            account: bool,
+        },
+        /// List the WSL distros that there are to add.
+        Distros,
         /// Update Arch and all programs in it.
         Update,
         /// Replace this program with the newest Winarny.
@@ -111,15 +124,33 @@ mod app {
         })
     }
 
+    fn read_account(wanted: bool) -> anyhow::Result<Option<setup::Account>> {
+        if !wanted {
+            return Ok(None);
+        }
+        let mut text = String::new();
+        std::io::Read::read_to_string(&mut std::io::stdin(), &mut text)?;
+        setup::Account::from_lines(&text).map(Some)
+    }
+
+    fn add(wsl: &Wsl, name: &str, account: bool) -> anyhow::Result<i32> {
+        guests::add(wsl, name, read_account(account)?.as_ref())?;
+        println!("> Ready");
+        Ok(0)
+    }
+
+    fn list(wsl: &Wsl) -> i32 {
+        let lists = guests::lists(wsl);
+        lists.installed.iter().for_each(|name| println!("{name:<32}installed"));
+        lists
+            .offered
+            .iter()
+            .for_each(|(name, friendly)| println!("{name:<32}{friendly}"));
+        0
+    }
+
     fn set_up(wsl: &Wsl, account: bool) -> anyhow::Result<i32> {
-        let account = if account {
-            let mut text = String::new();
-            std::io::Read::read_to_string(&mut std::io::stdin(), &mut text)?;
-            Some(setup::Account::from_lines(&text)?)
-        } else {
-            None
-        };
-        setup::run(wsl, account.as_ref())?;
+        setup::run(wsl, read_account(account)?.as_ref())?;
         println!("> Ready");
         Ok(0)
     }
@@ -170,6 +201,8 @@ mod app {
             },
             Some(What::Start(options)) => result(start::run(&wsl, &options)),
             Some(What::Setup { account }) => result(set_up(&wsl, account)),
+            Some(What::Add { name, account }) => result(add(&wsl, &name, account)),
+            Some(What::Distros) => list(&wsl),
             Some(What::Upgrade) => result(releases.upgrade().map(|()| 0)),
             Some(What::Update) => result(update(&wsl)),
             Some(What::Check) => {

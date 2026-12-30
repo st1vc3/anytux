@@ -29,6 +29,12 @@ pub struct Options {
     /// A program to start with the desktop.
     #[arg(long, default_value = "")]
     run: String,
+    /// Another WSL distro whose programs are wanted too; may be given again.
+    #[arg(long)]
+    with: Vec<String>,
+    /// Which of those the terminal opens in.
+    #[arg(long, default_value = "")]
+    terminal: String,
     /// The size and rate; the main screen's if not given.
     #[arg(long, default_value_t = 0)]
     width: u32,
@@ -169,6 +175,28 @@ impl Linux {
     }
 }
 
+/// The lines that tell Linux of the other distros. One that is gone is left out.
+fn guests(wsl: &Wsl, o: &Options) -> Result<String> {
+    let mut lines = String::new();
+    if o.with.is_empty() {
+        return Ok(lines);
+    }
+    let there = crate::setup::distros(wsl)?;
+    for name in &o.with {
+        ensure!(crate::guests::fine_name(name), "{name:?} is no name of a distro");
+        let Some(name) = there.iter().find(|d| d.eq_ignore_ascii_case(name)) else {
+            println!("There is no distro {name}.");
+            continue;
+        };
+        lines += &format!("distro={name}\n");
+        if name.eq_ignore_ascii_case(&o.terminal) {
+            lines += &format!("terminal={name}\n");
+        }
+    }
+    lines += &format!("wsl={}\n", wsl.exe.display());
+    Ok(lines)
+}
+
 /// The exit code for when something has to be installed first.
 pub const NEEDS_SETUP: i32 = 3;
 
@@ -191,10 +219,11 @@ pub fn run(wsl: &Wsl, o: &Options) -> Result<i32> {
         !format!("{}{}{}", o.run, o.layout, o.gpu).contains(['\n', '\r']),
         "an option has more than one line"
     );
+    let guests = guests(wsl, o)?;
     let mut linux = Linux::start(
         wsl,
         &format!(
-            "{key}\nwidth={width}\nheight={height}\nfps={fps}\nbitrate={}\nlayout={}\nmicrophone={}\ngpu={}\nrun={}\n\n",
+            "{key}\nwidth={width}\nheight={height}\nfps={fps}\nbitrate={}\nlayout={}\nmicrophone={}\ngpu={}\nrun={}\n{guests}\n",
             o.bitrate, o.layout, !o.no_microphone, o.gpu, o.run
         ),
     )?;

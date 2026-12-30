@@ -7,6 +7,7 @@ T="--target x86_64-pc-windows-gnu"; B=$CARGO_TARGET_DIR/release
 pack() { # the Linux programs, as they will be in /usr/lib/winarny
     P=$O/pack; mkdir "$P" &&
         cp "$B/winarny-session" "$B/winarny-agent" "$B/winarny-video" linux/hyprland.lua linux/waybar.jsonc "$P" &&
+        cp linux/in.sh "$P/in" && cp linux/enter.sh "$P/enter" && cp linux/programs.sh "$P/programs" &&
         cp "$B/libwinarny_drv_video.so" "$P/winarny_drv_video.so" &&
         cp "$B/libwinarny_for_hyprland.so" "$P/for-hyprland.so" &&
         cp "$B/libwinarny_for_programs.so" "$P/for-programs.so" &&

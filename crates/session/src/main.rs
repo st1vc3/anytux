@@ -16,6 +16,9 @@ fn main() {
 }
 
 #[cfg(target_os = "linux")]
+mod guests;
+
+#[cfg(target_os = "linux")]
 fn main() {
     match linux::main() {
         Ok(code) => std::process::exit(code),
@@ -28,12 +31,13 @@ fn main() {
 
 #[cfg(target_os = "linux")]
 mod linux {
+    use crate::guests;
     use anyhow::{Context, Result, bail, ensure};
     use std::ffi::CString;
     use std::fs::{self, DirBuilder, File};
     use std::io::{BufRead, Read, Write};
     use std::os::unix::ffi::OsStrExt;
-    use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, chown};
+    use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, chown};
     use std::os::unix::process::CommandExt;
     use std::path::{Path, PathBuf};
     use std::process::{Child, Command, Stdio};
@@ -43,7 +47,9 @@ mod linux {
     const PORT: u16 = 47800;
     /// The desktop runs as this user, which setup made.
     const USER: u32 = 1000;
-    const RUNTIME: &str = "/run/winarny";
+    /// All distros share the folder this is in, so that their programs reach the
+    /// desktop's sockets. Only this user may look inside.
+    const RUNTIME: &str = "/mnt/wsl/winarny";
 
     /// Set when it is time to leave.
     static LEAVE: AtomicBool = AtomicBool::new(false);
@@ -52,6 +58,9 @@ mod linux {
     }
 
     pub fn main() -> Result<i32> {
+        if std::env::args().nth(1).is_some_and(|a| a == "grant") {
+            return grant().map(|()| 0);
+        }
         // SAFETY: only asks.
         if unsafe { libc::getuid() } == 0 {
             Err(as_root()?)
@@ -84,18 +93,9 @@ mod linux {
             .unwrap_or("C.UTF-8")
     }
 
-    /// Does what needs root, then starts this again as the user. Returns only
-    /// if that failed.
-    fn as_root() -> Result<anyhow::Error> {
-        let user = output("getent", &["passwd", &USER.to_string()]).context("there is no user for the desktop")?;
-        let [name, _, _, group, _, home, ..] = user.split(':').collect::<Vec<_>>()[..] else {
-            bail!("what the system says about the user makes no sense");
-        };
-        let group: u32 = group.parse()?;
-        output("modprobe", &["vgem"]).context("loading the virtual graphics device")?;
-        // Every distro that starts resets the owner of this device to its own
-        // idea of the video group, so access is granted to the user, and each
-        // time.
+    /// Every distro that starts resets the owner of this device to its own idea
+    /// of the video group, so access is granted to the user, and each time.
+    fn grant() -> Result<()> {
         for card in fs::read_dir("/sys/class/drm")?.flatten() {
             let file = card.file_name();
             let Some(file) = file
@@ -108,10 +108,46 @@ mod linux {
                 output("setfacl", &["-m", &format!("u:{USER}:rw"), &format!("/dev/dri/{file}")])?;
             }
         }
+        Ok(())
+    }
+
+    /// The same for the user, who has to come in again as root for it.
+    fn regain(wsl: &str) {
+        let own = std::env::var("WSL_DISTRO_NAME").unwrap_or_default();
+        let this = "/usr/lib/winarny/winarny-session";
+        if let Err(e) = output(wsl, &["-d", &own, "-u", "root", "--exec", this, "grant"]) {
+            eprintln!("programs may be without the GPU: {e:#}");
+        }
+    }
+
+    /// Does what needs root, then starts this again as the user. Returns only
+    /// if that failed.
+    fn as_root() -> Result<anyhow::Error> {
+        let user = output("getent", &["passwd", &USER.to_string()]).context("there is no user for the desktop")?;
+        let [name, _, _, group, _, home, ..] = user.split(':').collect::<Vec<_>>()[..] else {
+            bail!("what the system says about the user makes no sense");
+        };
+        let group: u32 = group.parse()?;
+        output("modprobe", &["vgem"]).context("loading the virtual graphics device")?;
+        grant()?;
         let mut private = DirBuilder::new();
         private.mode(0o700);
         if private.create(RUNTIME).is_ok() {
             chown(RUNTIME, Some(USER), Some(group))?;
+        }
+        // Anyone may make a folder there, so one that is there already could be
+        // a trap.
+        let there = fs::symlink_metadata(RUNTIME).context("making a folder for the desktop")?;
+        ensure!(
+            there.is_dir() && there.uid() == USER && there.mode() & 0o077 == 0,
+            "{RUNTIME} belongs to someone else"
+        );
+        // What earlier ones could not remove, as something was still open there.
+        for old in fs::read_dir(RUNTIME)?.flatten() {
+            let number = old.file_name().to_str().and_then(|n| n.parse::<u32>().ok());
+            if number.is_some_and(|n| !Path::new(&format!("/proc/{n}")).exists()) {
+                let _ = fs::remove_dir_all(old.path());
+            }
         }
         let runtime = format!("{RUNTIME}/{}", std::process::id());
         let _ = fs::remove_dir_all(&runtime); // of an earlier one with this number
@@ -167,6 +203,12 @@ mod linux {
         gpu: String,
         /// A command to run in the desktop.
         run: String,
+        /// Other distros, whose programs are wanted too.
+        distros: Vec<String>,
+        /// The one that the terminal opens in; empty for this one.
+        terminal: String,
+        /// Where Windows has its wsl.exe.
+        wsl: String,
     }
 
     fn read_options(mut from: impl BufRead) -> Result<Options> {
@@ -179,6 +221,9 @@ mod linux {
             microphone: false,
             gpu: "NVIDIA".into(),
             run: String::new(),
+            distros: Vec::new(),
+            terminal: String::new(),
+            wsl: String::new(),
         };
         from.read_line(&mut o.key)?;
         loop {
@@ -198,6 +243,10 @@ mod linux {
                 "microphone" => o.microphone = value == "true",
                 "gpu" => o.gpu = value.into(),
                 "run" => o.run = value.into(),
+                "distro" | "terminal" if !guests::fine_name(value) => bail!("{value} is no name of a distro"),
+                "distro" => o.distros.push(value.into()),
+                "terminal" => o.terminal = value.into(),
+                "wsl" => o.wsl = value.into(),
                 _ => bail!("there is no option {name}"),
             }
         }
@@ -335,6 +384,16 @@ mod linux {
         Ok(format!("{}:{PORT}", ip.context("WSL has no network")?))
     }
 
+    /// Puts what other distros need into the folder that they share.
+    fn invite(here: &Path, runtime: &Path) -> Result<()> {
+        let guest = runtime.join("guest");
+        fs::create_dir_all(&guest)?;
+        for file in ["enter", "programs", "for-programs.so", "winarny_drv_video.so"] {
+            fs::copy(here.join(file), guest.join(file)).with_context(|| format!("copying {file}"))?;
+        }
+        Ok(())
+    }
+
     /// Lets Thunar's "Open Terminal Here" open the desktop's terminal. As it
     /// comes, it only finds that of Xfce. Leaves alone what the user changed.
     fn give_files_a_terminal(home: &Path) -> Result<()> {
@@ -388,6 +447,16 @@ mod linux {
         let for_programs = here.join("for-programs.so");
         let pulse = format!("unix:{}", runtime.join("pulse/native").display());
         let mode = format!("{}x{}@{}", o.size.0, o.size.1, o.fps);
+        let (mut wsl, mut terminal) = (String::new(), "foot".to_owned());
+        if !o.distros.is_empty() {
+            invite(&here, &runtime)?;
+            wsl = output("wslpath", &["-u", &o.wsl]).context("finding wsl.exe")?;
+            if !o.terminal.is_empty() {
+                terminal = guests::shell(&o.terminal);
+            }
+        }
+        let data = std::env::var("XDG_DATA_DIRS").unwrap_or("/usr/local/share:/usr/share".into());
+        let data = format!("{}:{data}", runtime.join("share").display());
         // SAFETY: the other thread only reads its input.
         unsafe {
             for name in ["WAYLAND_DISPLAY", "DISPLAY"] {
@@ -400,7 +469,10 @@ mod linux {
                 ("LIBVA_DRIVER_NAME", "d3d12"),
                 ("MESA_D3D12_DEFAULT_ADAPTER_NAME", &o.gpu),
                 ("PULSE_SERVER", &pulse), // in place of WSL's own sound
-                ("WINARNY_MODE", &mode),  // for hyprland.lua, as is the next
+                ("XDG_DATA_DIRS", &data), // with the programs of other distros
+                ("WINARNY_WSL", &wsl),    // for linux/in.sh
+                ("WINARNY_TERMINAL", &terminal),
+                ("WINARNY_MODE", &mode), // for hyprland.lua, as is the next
                 ("WINARNY_PRELOAD", for_programs.to_str().context("an odd folder")?),
             ] {
                 std::env::set_var(name, value);
@@ -461,6 +533,15 @@ mod linux {
             "desktop ready: WAYLAND_DISPLAY=wayland-1 XDG_RUNTIME_DIR={}",
             runtime.display()
         );
+        // Not waited for, as they may take some seconds to start.
+        for distro in o.distros.clone() {
+            let (wsl, to) = (wsl.clone(), runtime.clone());
+            std::thread::spawn(move || {
+                if let Err(e) = guests::host(&wsl, &distro, &to, || regain(&wsl)) {
+                    eprintln!("{distro} can't be used: {e:#}");
+                }
+            });
+        }
         if !o.run.is_empty() {
             s.start(
                 "run",
@@ -507,6 +588,9 @@ mod linux {
             assert_eq!(o.run, "sh -c 'a=1; b'");
             assert!(read_options(&b"abc\nwidth=1\n"[..]).is_err());
             assert!(read_options(&b"abc\ncolour=red\n\n"[..]).is_err());
+            let o = read_options(&b"abc\ndistro=Ubuntu-24.04\ndistro=Debian\nterminal=Debian\n\n"[..]).unwrap();
+            assert_eq!((o.distros.len(), &*o.terminal), (2, "Debian"));
+            assert!(read_options(&b"abc\ndistro=a;b\n\n"[..]).is_err());
         }
     }
 }

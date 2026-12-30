@@ -29,6 +29,7 @@ if "%~2"=="--no-distribution" (echo x>on& exit /b 0)
 if "%~1"=="--list" (echo NixOS& if exist arch echo winarny-arch
 exit /b 0)
 if "%~2"=="archlinux" if exist broken (echo Fehlercode: Wsl/InstallDistro/Service/RegisterDistro/CreateVm/HCS/HCS_E_HYPERV_NOT_INSTALLED& exit /b 1) else (echo x>arch& exit /b 0)
+if "%~6"=="getent" (echo a:x:1000:1000::/home/a:/bin/sh& exit /b 0)
 if "%~1"=="-d" findstr "^" >in.txt
 if "%~1"=="-d" (findstr /c:"updated=" in.txt >nul && (echo Package ^(2^) Old Version  New Version& echo Total Download Size:   20.00 MiB& echo @got 9000000& ping -n 3 127.0.0.1 >nul& echo checking keyring...& echo upgrading mesa...& ping -n 3 127.0.0.1 >nul& echo upgrading firefox...& echo updated=2& exit /b 0)
 findstr "useradd" in.txt >nul && (echo Package ^(4^) New Version& echo Total Download Size:   446.15 MiB& echo @got 100000000& ping -n 2 127.0.0.1 >nul& echo @got 130000000& ping -n 2 127.0.0.1 >nul& echo @got 160000000& ping -n 3 127.0.0.1 >nul& echo checking keyring...& echo installing firefox...& ping -n 2 127.0.0.1 >nul& echo x>done& exit /b 0)
@@ -36,7 +37,8 @@ echo arch=yes& echo encoder=yes& if exist done (echo missing=& echo user=a) else
 )
 exit /b 0
 "@
-function Open-Fake { $script:p = Start-Process .\winarny.exe -PassThru -ArgumentList '--entry=', '--wsl', "`"$d\wsl.cmd`""; [void](Wait-For { (Find 'winarny-launcher') -ne 0 } 5) }
+# With settings of its own, so that yours stay as they are.
+function Open-Fake { $before = $env:LOCALAPPDATA; $env:LOCALAPPDATA = "$d"; $script:p = Start-Process .\winarny.exe -PassThru -ArgumentList '--entry=', '--wsl', "`"$d\wsl.cmd`""; $env:LOCALAPPDATA = $before; [void](Wait-For { (Find 'winarny-launcher') -ne 0 } 5) }
 # The questions for a new Linux user.
 function Answer { $asked = Wait-For { (Find 'winarny-account') -ne 0 } 5; $w = Find 'winarny-account'; foreach ($i in 10, 11, 12) { [void][L]::SendMessage([L]::GetDlgItem($w, $i), 12, 0, 'tester') }; [void][L]::PostMessage($w, 0x111, 1, 0); "asked for a name and a password after $asked s" }
 function Close-Fake { [void][L]::PostMessage((Find 'winarny-launcher'), 0x10, 0, 0); [void]$p.WaitForExit(4000) }
@@ -48,7 +50,12 @@ Remove-Item "$d\broken"; Open-Fake; [void](Wait-For { (Text 1) -eq 'Install' } 8
 [void][L]::PostMessage((Find 'winarny-launcher'), 0x111, 1, 0); Answer; Start-Sleep 3; "installing: $(Text 1)"; Shot installing
 "installed after: $(Wait-For { (Text 1) -eq 'Start desktop' } 20) s"; Shot installed
 [void][L]::PostMessage((Find 'winarny-launcher'), 0x111, 22, 0); Start-Sleep 2; "updating: $(Text 1)"; Shot updating
-"updated after: $(Wait-For { (Text 1) -eq 'Start desktop' } 20) s"; Shot updated; Close-Fake
+"updated after: $(Wait-For { (Text 1) -eq 'Start desktop' } 20) s"; Shot updated
+# The menu of distros: down past Arch to NixOS, which is installed, and Enter.
+$w = Find 'winarny-launcher'; "distros: $(Text 13)"; [void][L]::PostMessage($w, 0x111, 13, 0)
+"menu after: $(Wait-For { (Find '#32768') -ne 0 } 5) s"
+foreach ($key in 0x28, 0x28, 0x0d) { [void][L]::PostMessage($w, 0x100, $key, 0); Start-Sleep -Milliseconds 100 }
+"added after: $(Wait-For { (Text 13) -match 'NixOS' } 10) s; distros: $(Text 13); kept: $((Get-Content "$d\winarny\settings.txt") -match '^(distros|terminal)=' -join ' ')"; Close-Fake
 'what was asked of wsl.exe:'; Get-Content "$d\calls.txt" | Group-Object | ForEach-Object { "  $($_.Count)x $($_.Name)" }
 Remove-Item $d -Recurse
 $a = 'idle', 'lacking', 'installing', 'failed', 'updating', 'updated' | ForEach-Object { [Drawing.Image]::FromFile("$PSScriptRoot\launcher-$_.png") }

@@ -49,8 +49,10 @@ hl.on("hyprland.start", function()
 end)
 
 local super = "SUPER"
-hl.bind(super .. " + Return", hl.dsp.exec_cmd("foot"))
-hl.bind(super .. " + Q", hl.dsp.exec_cmd("foot"))
+-- With the shell of another distro, if one was chosen in the launcher.
+local terminal = os.getenv("WINARNY_TERMINAL") or "foot"
+hl.bind(super .. " + Return", hl.dsp.exec_cmd(terminal))
+hl.bind(super .. " + Q", hl.dsp.exec_cmd(terminal))
 hl.bind(super .. " + Space", hl.dsp.exec_cmd("fuzzel"))
 hl.bind(super .. " + R", hl.dsp.exec_cmd("fuzzel"))
 hl.bind(super .. " + E", hl.dsp.exec_cmd("thunar"))

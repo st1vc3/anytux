@@ -29,6 +29,9 @@ mingw. The README's "Parts" table says what each crate does.
   `$HOME/` still appears in the programs. Keep it that way.
 - Hyprland's `repeat_rate = 0` in `linux/hyprland.lua` is on purpose: Windows repeats
   held keys, because a key release over the connection can come late or never.
+- Hyprland only ever runs in `winarny-arch`. Other distros are guests, whose programs reach
+  its sockets in `/mnt/wsl`, which all distros share. `linux/enter.sh` and `linux/programs.sh`
+  run inside them, so keep those to plain `sh` that old distros understand.
 - The repo is public. Write nothing about a user's machine, employer, email or local paths.
 
 ## Shipping

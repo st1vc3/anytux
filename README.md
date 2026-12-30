@@ -3,7 +3,7 @@
 A real Linux desktop (Arch Linux with Hyprland) in a window on Windows, at up
 to 4K and 240 Hz. Linux runs in WSL 2 and draws on the GPU. Its picture is
 encoded there, sent over an encrypted local connection and decoded by the
-Windows program.
+Windows program. Programs of [any other WSL distro](#other-distros) can be in it too.
 
 > **This is a beta.** It works well on the PC it's made on, but hasn't been tested on
 > others yet, or on one without WSL. If something goes wrong, please
@@ -88,6 +88,32 @@ for the status bar, which replace Winarny's, in `~/.config/waybar/config.jsonc`.
 launcher keeps its settings and log in `%LOCALAPPDATA%\winarny`, and the desktop
 keeps logs in `~/.local/share/winarny/logs`.
 
+### Other distros
+
+**Distros** in the launcher chooses whose programs are in the desktop: any number of
+the distros you have in WSL, and all that `wsl --list --online` offers, which it installs
+first. Those need a user name and a password of their own. The change counts from the
+desktop's next start.
+
+- The programs are in the starter (Win+Space) with the distro's name behind theirs, and
+  so is a terminal for each distro. **Terminal opens in** chooses the one for Win+Q.
+  What you start in such a terminal also opens in the desktop.
+- Arch Linux is always installed and runs the desktop itself, as most distros have no
+  Hyprland, or one that is too old. **Update Linux** and **Account** are only for this Arch.
+- A distro you had before isn't changed. It needs a user with the number 1000, which
+  the first one has. All chosen distros' users with that number can reach the desktop.
+- Programs draw on the GPU if the distro's Mesa has the `d3d12` driver, and on the
+  processor otherwise. Firefox decodes video on the GPU only in Arch.
+- The chosen distros run as long as the desktop does. Starting yet another one meanwhile
+  takes the GPU from programs that are opened after that, until the desktop's next start.
+- Files copied in another distro's file manager can't be pasted in Windows. Text and
+  images can.
+- Taking a distro out of the menu, or uninstalling Winarny, doesn't delete it.
+  `wsl --unregister <name>` does, **with all files in it**.
+
+Tried with Ubuntu 24.04 and 26.04, Debian 13, Fedora 45, openSUSE Tumbleweed and
+AlmaLinux 8, all at once. The others should work the same way.
+
 ### Linux user and password
 
 Linux asks for the password when you use `sudo`, for example to install a program:
@@ -131,6 +157,8 @@ It counts for all WSL distros together, and from the next start of WSL.
 .\winarny.exe check                              # what is missing
 .\winarny.exe setup                              # install it, without a password for sudo
 .\winarny.exe update                             # update all of Linux
+.\winarny.exe distros                            # other distros there are to add
+.\winarny.exe start --with Debian --terminal Debian | Out-Host   # with its programs
 .\winarny.exe upgrade | Out-Host                 # replace winarny.exe with the newest one
 .\run-desktop.ps1 -Fullscreen -Run "firefox"    # start, and wait for the end
 ```
@@ -207,7 +235,7 @@ decoding.
 | `crates/driver` | The VA-API driver that passes Firefox's video to it |
 | `crates/for-hyprland`, `crates/for-programs` | Loaded into Hyprland and its programs so that they use WSL's GPU |
 | `crates/sys` | Definitions generated from C headers |
-| `linux` | Settings for Hyprland and the status bar, and the video tests |
+| `linux` | Settings for Hyprland and the status bar, what starts programs of other distros, and the video tests |
 | `bin` | Tests of the running desktop |
 | `docs` | The pictures and the recording in this file |
 

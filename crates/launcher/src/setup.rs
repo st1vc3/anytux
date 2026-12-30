@@ -235,9 +235,16 @@ echo \"user=$name\"
     let said = wsl.script(script, |_| {}).context("allowing sudo")?;
     let name = said.lines().find_map(|l| l.strip_prefix("user=")).unwrap_or("").trim();
     ensure!(!name.is_empty(), "there is no Linux user");
+    set_guest_password(wsl, name, password)
+}
+
+/// Sets a user's password in any distro.
+pub fn set_guest_password(wsl: &Wsl, name: &str, password: &str) -> Result<()> {
     // Through a pipe, as other programs can read what a command is given.
     let line = format!("{name}:{password}\n");
-    let out = Wsl::run(wsl.inside().arg("chpasswd"), line.as_bytes(), |_| {})?;
+    // Debian has it where WSL doesn't look.
+    let script = "export PATH=/usr/sbin:/usr/bin:/sbin:/bin; exec chpasswd";
+    let out = Wsl::run(wsl.inside().args(["/bin/sh", "-c", script]), line.as_bytes(), |_| {})?;
     ensure!(out.fine, "setting the password: {}", explain(&out.text));
     Ok(())
 }
