@@ -9,10 +9,10 @@ Windows program. Programs of [any other WSL distro](#other-distros) can be in it
 
 > **Tested on one PC so far**, the one it's made on, and not yet on one without WSL. If
 > something goes wrong, please
-> [open an issue](https://github.com/st1vc3/winarny/issues).
+> [open an issue](https://github.com/st1vc3/anytux/issues).
 
-**[Download anytux.exe](https://github.com/st1vc3/winarny/releases/latest/download/anytux.exe)**
-(the [latest release](https://github.com/st1vc3/winarny/releases/latest), for Windows 11 with an NVIDIA graphics card)
+**[Download anytux.exe](https://github.com/st1vc3/anytux/releases/latest/download/anytux.exe)**
+(the [latest release](https://github.com/st1vc3/anytux/releases/latest), for Windows 11 with an NVIDIA graphics card)
 
 Windows may warn you when you open it, because the program isn't signed. If you
 downloaded it from here and want to run it, choose **More info** and then **Run anyway**.

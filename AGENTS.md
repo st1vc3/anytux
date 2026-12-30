@@ -31,7 +31,8 @@ mingw. The README's "Parts" table says what each crate does.
   held keys, because a key release over the connection can come late or never.
 - The project was called Winarny. What is left of that name carries old installations over
   (`crates/launcher/src/install.rs`, `wsl.rs`). On a PC from then the distro is still
-  `winarny-arch`; `bin/distro.ps1` says which it is. GitHub's repository has the old name too.
+  `winarny-arch`; `bin/distro.ps1` says which it is. GitHub's repository was `winarny` too; versions
+  up to 1.0.0 ask there and need its redirect, so never make another repository of that name.
 - Hyprland only ever runs in `anytux-arch`. Other distros are guests, whose programs reach
   its sockets in `/mnt/wsl`, which all distros share. `linux/enter.sh` and `linux/programs.sh`
   run inside them, so keep those to plain `sh` that old distros understand.

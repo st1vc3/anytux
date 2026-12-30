@@ -6,8 +6,8 @@ use anyhow::{Context, Result, ensure};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-pub const PAGE: &str = "https://github.com/st1vc3/winarny/releases";
-const LIST: &str = "https://api.github.com/repos/st1vc3/winarny/releases";
+pub const PAGE: &str = "https://github.com/st1vc3/anytux/releases";
+const LIST: &str = "https://api.github.com/repos/st1vc3/anytux/releases";
 const PROGRAM: &str = "anytux.exe";
 
 type Version = (u32, u32, u32);
