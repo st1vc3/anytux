@@ -1,3 +1,4 @@
+# shellcheck shell=sh
 # The build settings, for a shell in the anytux-arch WSL distro: . ./env.sh
 # Packages: base-devel rustup mingw-w64-gcc ffnvcodec-headers mesa libva libdrm libxkbcommon wayland
 # Rust itself, its cache and the build output stay under ~/.local/share/anytux.

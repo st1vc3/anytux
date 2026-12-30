@@ -3,10 +3,17 @@
 import re, sys
 
 APACHE = "/usr/share/licenses/spdx/Apache-2.0.txt"
+
+
+def read(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
 groups = {}
 for path in sorted(set(sys.stdin.read().split())):
     owners, terms = [], []
-    for comment in re.findall(r"/\*.*?\*/", open(path, encoding="utf-8").read(), re.S):
+    for comment in re.findall(r"/\*.*?\*/", read(path), re.S):
         if not re.search(r"^\W*(copyright\b|SPDX-)", comment, re.I | re.M):
             continue
         for line in comment.removeprefix("/*").removesuffix("*/").splitlines():
@@ -28,4 +35,4 @@ for text, headers in groups.items():
         print(name, *("    " + owner for owner in owners), sep="\n")
     print("\n" + text)
 if any("Apache-2.0" in text for text in groups):
-    print("\n" + "=" * 78 + "\n\n" + open(APACHE, encoding="utf-8").read().strip())
+    print("\n" + "=" * 78 + "\n\n" + read(APACHE).strip())

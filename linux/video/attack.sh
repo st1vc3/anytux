@@ -7,7 +7,8 @@ O=$HOME/.local/share/anytux; T=$O/video-test; mkdir -p $T
 B=$CARGO_TARGET_DIR/release; cp $B/anytux-video $B/examples/attack $T/ || exit
 echo "a decoder that was taken over could:"; $T/attack locks
 export LD_LIBRARY_PATH=/usr/lib/wsl/lib GALLIUM_DRIVER=d3d12 MESA_D3D12_DEFAULT_ADAPTER_NAME=${ANYTUX_GPU:-NVIDIA}
-export XDG_RUNTIME_DIR=$(mktemp -d) LIBVA_MESSAGING_LEVEL=0
+XDG_RUNTIME_DIR=$(mktemp -d) || exit
+export XDG_RUNTIME_DIR LIBVA_MESSAGING_LEVEL=0
 $T/anytux-video > $T/attack.log 2>&1 & server=$!
 trap 'kill $server; rm -r $XDG_RUNTIME_DIR' EXIT
 sleep 1
