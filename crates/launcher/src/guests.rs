@@ -3,8 +3,11 @@
 //! own Arch, as most distros have none, or one that is too old.
 
 use crate::setup::{Account, distros, set_guest_password};
-use crate::wsl::{Wsl, explain};
+use crate::wsl::{NO_CONSOLE, Wsl, explain};
 use anyhow::{Context, Result, bail, ensure};
+use std::os::windows::process::CommandExt;
+use std::path::PathBuf;
+use std::process::{Command, Stdio};
 
 /// As anytux-session has it too. The names go into commands without quotes.
 pub fn fine_name(name: &str) -> bool {
@@ -40,6 +43,21 @@ pub fn lists(wsl: &Wsl) -> Lists {
     Lists { installed, offered }
 }
 
+/// Whether an app is that of a distro: OracleLinux79.exe is OracleLinux_7_9's.
+fn is_app_of(file: &str, distro: &str) -> bool {
+    let plain = |s: &str| s.to_lowercase().replace(|c: char| !c.is_ascii_alphanumeric(), "");
+    file.strip_suffix(".exe").is_some_and(|f| plain(f) == plain(distro))
+}
+
+/// The program of a distro that is installed as an app.
+fn app(distro: &str) -> Option<PathBuf> {
+    let folder = PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join(r"Microsoft\WindowsApps");
+    let mut files = std::fs::read_dir(folder).ok()?.flatten();
+    files
+        .find(|f| is_app_of(&f.file_name().to_string_lossy(), distro))
+        .map(|f| f.path())
+}
+
 /// Makes a distro ready for the desktop, and installs it first if it isn't
 /// there. Of one that was there nothing is changed.
 pub fn add(wsl: &Wsl, name: &str, account: Option<&Account>) -> Result<()> {
@@ -67,8 +85,20 @@ pub fn add(wsl: &Wsl, name: &str, account: Option<&Account>) -> Result<()> {
         println!("{l}")
     })?;
     ensure!(out.fine, "{}", explain(&out.text));
-    let after = distros(wsl)?;
-    // Some come as an app, and are only unpacked when that is opened.
+    let mut after = distros(wsl)?;
+    // Some come as an app, which has to unpack them.
+    if !there(&after)
+        && wsl.real
+        && let Some(app) = app(name)
+    {
+        println!("> Unpacking {name}");
+        let mut command = Command::new(app);
+        command.args(["install", "--root"]).creation_flags(NO_CONSOLE);
+        command.stdout(Stdio::piped()).stderr(Stdio::piped());
+        let out = Wsl::run(&mut command, b"", |l| println!("{l}"))?;
+        ensure!(out.fine, "{}", explain(&out.text));
+        after = distros(wsl)?;
+    }
     if !there(&after) {
         bail!(
             "{name} is installed, but Windows only sets it up when you open it. Do that once from the Start menu, then choose it here."
@@ -124,6 +154,17 @@ mod tests {
         assert_eq!(all[1].0, "SUSE-Linux-Enterprise-15-SP7");
         assert_eq!(all[1].1, "SUSE Linux Enterprise 15 SP7");
         assert!(table("").is_empty());
+    }
+
+    #[test]
+    fn apps_are_told_apart() {
+        assert!(is_app_of("OracleLinux79.exe", "OracleLinux_7_9"));
+        assert!(is_app_of(
+            "SUSE-Linux-Enterprise-15-SP6.exe",
+            "SUSE-Linux-Enterprise-15-SP6"
+        ));
+        assert!(!is_app_of("OracleLinux810.exe", "OracleLinux_8_1"));
+        assert!(!is_app_of("ubuntu.exe", "Ubuntu-24.04"));
     }
 
     #[test]

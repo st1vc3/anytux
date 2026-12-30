@@ -7,8 +7,8 @@ to 4K and 240 Hz. Linux runs in WSL 2 and draws on the GPU. Its picture is
 encoded there, sent over an encrypted local connection and decoded by the
 Windows program. Programs of [any other WSL distro](#other-distros) can be in it too.
 
-> **This is a beta.** It works well on the PC it's made on, but hasn't been tested on
-> others yet, or on one without WSL. If something goes wrong, please
+> **Tested on one PC so far**, the one it's made on, and not yet on one without WSL. If
+> something goes wrong, please
 > [open an issue](https://github.com/st1vc3/winarny/issues).
 
 **[Download anytux.exe](https://github.com/st1vc3/winarny/releases/latest/download/anytux.exe)**
@@ -117,8 +117,11 @@ desktop's next start.
 - Taking a distro out of the menu, or uninstalling Anytux, doesn't delete it.
   `wsl --unregister <name>` does, **with all files in it**.
 
-Tried with Ubuntu 24.04 and 26.04, Debian 13, Fedora 45, openSUSE Tumbleweed and
-AlmaLinux 8, all at once. The others should work the same way.
+Tried with a window from every distro that WSL offered in December 2026, 25 of them at
+once: AlmaLinux, Arch, Azure Linux, Debian, eLxr, Fedora, Kali, openSUSE, Oracle Linux
+(from 7.9), Rocky Linux Plus, SUSE Linux Enterprise and Ubuntu. Small ones may lack
+fonts or graphics libraries that a program needs; install those with the distro's own
+package manager.
 
 ### Linux user and password
 

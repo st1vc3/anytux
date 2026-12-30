@@ -7,6 +7,7 @@ use std::fs;
 use std::io::{BufRead, BufReader};
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::sync::{Condvar, Mutex};
 
 /// The program that runs another in a distro; see linux/in.sh.
 pub const IN: &str = "/usr/lib/anytux/in";
@@ -69,6 +70,30 @@ fn terminal(distro: &str) -> String {
     )
 }
 
+/// How many distros may start at the same time. WSL gives up on some if it is
+/// to start dozens at once.
+const STARTING: usize = 4;
+static BUSY: (Mutex<usize>, Condvar) = (Mutex::new(0), Condvar::new());
+
+/// The right to start a distro, until it is dropped.
+struct Turn;
+
+impl Turn {
+    fn wait() -> Turn {
+        let busy = BUSY.0.lock().unwrap_or_else(|e| e.into_inner());
+        let busy = BUSY.1.wait_while(busy, |n| *n >= STARTING);
+        *busy.unwrap_or_else(|e| e.into_inner()) += 1;
+        Turn
+    }
+}
+
+impl Drop for Turn {
+    fn drop(&mut self) {
+        *BUSY.0.lock().unwrap_or_else(|e| e.into_inner()) -= 1;
+        BUSY.1.notify_one();
+    }
+}
+
 /// Starts a distro, puts its programs into the desktop's list, and keeps it
 /// running: WSL stops one that has nothing to do, and each start takes the
 /// graphics device from the desktop. `regain` is to get that back. Returns when
@@ -77,6 +102,7 @@ pub fn host(wsl: &str, distro: &str, runtime: &Path, regain: impl Fn()) -> Resul
     let to = runtime.join("share/applications");
     fs::create_dir_all(&to)?;
     fs::write(to.join(format!("{distro}-terminal.desktop")), terminal(distro))?;
+    let mut turn = Some(Turn::wait());
     // Its input stays open as long as this process lives.
     let mut child = Command::new(wsl)
         .args(["-d", distro, "-u", "root", "--exec", "/bin/sh"])
@@ -91,6 +117,7 @@ pub fn host(wsl: &str, distro: &str, runtime: &Path, regain: impl Fn()) -> Resul
     while from.read_until(b'\n', &mut line)? > 0 {
         match &*String::from_utf8_lossy(&line) {
             "@end\n" => {
+                turn = None;
                 regain();
                 let files = files(&text);
                 for (name, entry) in &files {
@@ -104,6 +131,7 @@ pub fn host(wsl: &str, distro: &str, runtime: &Path, regain: impl Fn()) -> Resul
         }
         line.clear();
     }
+    drop(turn);
     // What wsl.exe itself says has two bytes for each letter.
     ensure!(child.wait()?.success(), "{}", text.replace('\0', "").trim());
     Ok(())

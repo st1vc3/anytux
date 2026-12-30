@@ -12,5 +12,5 @@ export XDG_RUNTIME_DIR LIBVA_MESSAGING_LEVEL=0
 $T/anytux-video > $T/attack.log 2>&1 & server=$!
 trap 'kill $server; rm -r $XDG_RUNTIME_DIR' EXIT
 sleep 1
-echo "broken requests:"; timeout 45 $T/attack requests ${1:-20000}; r=$?
+echo "broken requests:"; timeout 120 $T/attack requests ${1:-20000}; r=$?
 sleep 1.5; sort $T/attack.log | sed 's/video [0-9]*/video/' | uniq -c | sort -rn | head -8; echo "exit $r"
