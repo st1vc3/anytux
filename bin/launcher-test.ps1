@@ -28,6 +28,8 @@ if "%~1"=="--version" if exist on (echo WSL-Version: 2.7.14.0& exit /b 0) else (
 if "%~2"=="--no-distribution" (echo x>on& exit /b 0)
 if "%~1"=="--list" (echo NixOS& if exist arch echo anytux-arch
 exit /b 0)
+if "%~2"=="archlinux" if exist restart (echo Changes will not be effective until the system is rebooted.& exit /b 0)
+if "%~1"=="-d" if not exist arch (echo Fehlercode: Wsl/Service/WSL_E_DISTRO_NOT_FOUND& exit /b 1)
 if "%~2"=="archlinux" if exist broken (echo Fehlercode: Wsl/InstallDistro/Service/RegisterDistro/CreateVm/HCS/HCS_E_HYPERV_NOT_INSTALLED& exit /b 1) else (echo x>arch& exit /b 0)
 if "%~6"=="getent" (echo a:x:1000:1000::/home/a:/bin/sh& exit /b 0)
 if "%~1"=="-d" findstr "^" >in.txt
@@ -46,7 +48,9 @@ Set-Content "$d\broken" x; Open-Fake
 "without WSL: offers to install after $(Wait-For { (Text 1) -eq 'Install' } 8) s"; Shot lacking
 [void][L]::PostMessage((Find 'anytux-launcher'), 0x111, 1, 0); Answer
 "virtualization is off: gave up after $(Wait-For { (Text 1) -eq 'Start desktop' } 15) s"; Shot failed; Close-Fake
-Remove-Item "$d\broken"; Open-Fake; [void](Wait-For { (Text 1) -eq 'Install' } 8)
+Remove-Item "$d\broken"; Set-Content "$d\restart" x
+"Windows has to restart first: $((.\anytux.exe setup --wsl "$d\wsl.cmd" | Select-String 'Error') -join ' ')"; Remove-Item "$d\restart"
+Open-Fake; [void](Wait-For { (Text 1) -eq 'Install' } 8)
 [void][L]::PostMessage((Find 'anytux-launcher'), 0x111, 1, 0); Answer; Start-Sleep 3; "installing: $(Text 1)"; Shot installing
 "installed after: $(Wait-For { (Text 1) -eq 'Start desktop' } 20) s"; Shot installed
 [void][L]::PostMessage((Find 'anytux-launcher'), 0x111, 22, 0); Start-Sleep 2; "updating: $(Text 1)"; Shot updating

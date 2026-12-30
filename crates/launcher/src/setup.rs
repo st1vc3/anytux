@@ -311,9 +311,13 @@ fn install_arch(wsl: &Wsl, name: &str) -> Result<()> {
         let out = Wsl::run(wsl.command().args(args), b"", |l| println!("{l}"))?;
         ensure!(out.fine, "{}", explain(&out.text));
     }
+    let after = distros(wsl)?;
+    // Where a part of Windows was missing, WSL only turns that on, and calls it
+    // a success.
+    ensure!(after.iter().any(|d| d.eq_ignore_ascii_case(&wsl.distro)), RESTART);
     // The user's own choice stays, whatever WSL makes of a new one.
     if let Some(default) = default
-        && distros(wsl)?.first() != Some(&default)
+        && after.first() != Some(&default)
     {
         wsl.ask(&["--set-default", &default])?;
     }
