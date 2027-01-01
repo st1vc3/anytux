@@ -2,6 +2,7 @@
 
 mod account;
 mod choice;
+mod draw;
 
 use crate::guests::Lists;
 use crate::progress::{Pace, Progress, read};
@@ -10,7 +11,8 @@ use crate::start::{NEEDS_SETUP, reason};
 use crate::upgrade::{Release, Releases, clean_up};
 use crate::wsl::{NO_CONSOLE, Wsl};
 use anyhow::{Context, Result};
-use choice::{Choice, Pick};
+use choice::{Choice, Pick, Tile, tiles};
+use draw::*;
 use std::cell::RefCell;
 use std::fs::File;
 use std::io::Write;
@@ -20,10 +22,12 @@ use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Instant;
 use windows::Win32::Foundation::*;
-use windows::Win32::Graphics::Dwm::{DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute};
+use windows::Win32::Graphics::Dwm::{
+    DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR, DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute,
+};
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::UI::Controls::{DRAWITEMSTRUCT, ODS_DISABLED, ODS_FLAGS, ODS_FOCUS, ODS_SELECTED};
+use windows::Win32::UI::Controls::{DRAWITEMSTRUCT, ODS_DISABLED, ODS_FLAGS, ODS_FOCUS, ODS_NOFOCUSRECT, ODS_SELECTED};
 use windows::Win32::UI::HiDpi::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, SetFocus};
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -42,22 +46,13 @@ const LICENSES: usize = 20;
 const ACCOUNT: usize = 21;
 const UPDATE: usize = 22;
 const UPGRADE: usize = 23;
+/// The tiles to choose an OS with, from here on.
+const OS: usize = 30;
 /// How much the window grows for that button.
 const MORE: i32 = 52;
 /// Where it says what goes on.
-const STATUS: [i32; 4] = [28, 60, 404, 58];
-
-/// Red, green and blue as Windows wants them.
-const fn color(rgb: u32) -> COLORREF {
-    COLORREF((rgb & 0xff) << 16 | rgb & 0xff00 | rgb >> 16)
-}
-const BACK: COLORREF = color(0x15171d);
-const RAISED: COLORREF = color(0x252932);
-const ACCENT: COLORREF = color(0x2f6fed);
-const ACCENT_DOWN: COLORREF = color(0x2459c4);
-const BRIGHT: COLORREF = color(0xf4f6fa);
-const DIM: COLORREF = color(0xaab1c0);
-const WRONG: COLORREF = color(0xff9b8f);
+const STATUS: [i32; 4] = [28, 428, 404, 74];
+const HINT: &str = "Win+Shift+Q closes the desktop and everything open in it.\nCtrl+Alt+Home goes back to Windows and leaves it running.";
 
 enum State {
     Idle,
@@ -77,6 +72,9 @@ struct Launcher {
     microphone: HWND,
     account: HWND,
     distros: HWND,
+    tile_buttons: Vec<HWND>,
+    /// What those are for; more buttons than this are hidden.
+    tiles: Vec<Tile>,
     update: HWND,
     /// Only there once a newer Anytux is found.
     upgrade: HWND,
@@ -96,8 +94,8 @@ struct Launcher {
     lists: Lists,
     /// What a look at the distros there are will find.
     listed: Option<Receiver<Lists>>,
-    /// The one that is being added.
-    adding: Option<String>,
+    /// The one that is being added, and whether to switch to it.
+    adding: Option<(String, bool)>,
     state: State,
     note: String,
     /// What to say once the setup that runs is through; None for its last step.
@@ -112,7 +110,7 @@ struct Launcher {
     mic: bool,
     /// Whether to look for a newer one.
     seek: bool,
-    fonts: [HFONT; 3], // title, button, text
+    fonts: Fonts,
 }
 
 thread_local! {
@@ -234,14 +232,14 @@ impl Launcher {
     }
 
     /// Adds a distro, which is installed first if there is an account for it.
-    fn add(&mut self, name: String, account: Option<Account>) {
+    fn add(&mut self, name: String, account: Option<Account>, switch: bool) {
         if self.busy() {
             return;
         }
         self.step.clear();
         self.progress = None;
         self.doing = if account.is_some() { "Installing" } else { "Looking" };
-        self.done = Some("The distro was added. Its programs are in the desktop from the next start.");
+        self.done = Some("Added. It is in the desktop from the next start.");
         let mut args = vec!["add", &name];
         if account.is_some() {
             args.push("--account");
@@ -250,7 +248,7 @@ impl Launcher {
             Ok(child) => State::Installing(child),
             Err(e) => State::Failed(format!("{e:#}")),
         };
-        self.adding = Some(name);
+        self.adding = Some((name, switch));
         self.refresh();
     }
 
@@ -349,7 +347,7 @@ impl Launcher {
         self.keep();
     }
 
-    fn keep(&self) {
+    fn keep(&mut self) {
         // Not worth a message if it can't be kept.
         let _ = std::fs::create_dir_all(&self.folder);
         let kept = format!(
@@ -401,11 +399,14 @@ impl Launcher {
                 // SAFETY: our own window.
                 let _ = unsafe { PostMessageW(Some(self.window), WM_CLOSE, WPARAM(0), LPARAM(0)) };
             }
-            if let Some(name) = self.adding.take() {
+            if let Some((name, switch)) = self.adding.take() {
                 // Also if that failed, as it may be there by now.
                 self.list();
                 if status.success() {
                     self.choice.add(&name);
+                    if switch {
+                        self.choice.terminal = name;
+                    }
                     self.keep();
                 }
             }
@@ -472,7 +473,22 @@ impl Launcher {
         }
     }
 
-    fn refresh(&self) {
+    /// Shows a button for each OS there is to choose.
+    fn arrange(&mut self) {
+        self.tiles = tiles(&self.choice, &self.lists, self.tile_buttons.len());
+        for (i, button) in self.tile_buttons.iter().enumerate() {
+            let tile = self.tiles.get(i);
+            let text = tile.map(|t| t.describe(&self.choice)).unwrap_or_default();
+            // SAFETY: our own windows.
+            unsafe {
+                let _ = SetWindowTextW(*button, &HSTRING::from(text));
+                let _ = ShowWindow(*button, if tile.is_some() { SW_SHOWNA } else { SW_HIDE });
+            }
+        }
+    }
+
+    fn refresh(&mut self) {
+        self.arrange();
         let on = |on| if on { "on" } else { "off" };
         // SAFETY: our own windows, on their own thread.
         unsafe {
@@ -486,18 +502,21 @@ impl Launcher {
             let free = !self.busy();
             for button in [self.start, self.fullscreen, self.microphone, self.firefox, self.upgrade] {
                 let _ = EnableWindow(button, free);
-                let _ = InvalidateRect(Some(button), None, true);
+                let _ = InvalidateRect(Some(button), None, false);
             }
-            let _ = SetWindowTextW(self.distros, &HSTRING::from(self.choice.describe()));
+            let text = format!("Programs from: {}", self.choice.describe());
+            let _ = SetWindowTextW(self.distros, &HSTRING::from(text));
             let known = self.checked.is_none() && self.listed.is_none();
-            let _ = EnableWindow(self.distros, free && known && !matches!(self.state, State::Lacking(_)));
-            let _ = InvalidateRect(Some(self.distros), None, true);
+            for button in self.tile_buttons.iter().chain([&self.distros]) {
+                let _ = EnableWindow(*button, free && known && !matches!(self.state, State::Lacking(_)));
+                let _ = InvalidateRect(Some(*button), None, false);
+            }
             // Only once it is known whether there is a user already.
             let _ = EnableWindow(self.account, free && self.checked.is_none());
-            let _ = InvalidateRect(Some(self.account), None, true);
+            let _ = InvalidateRect(Some(self.account), None, false);
             let there = free && self.checked.is_none() && !matches!(self.state, State::Lacking(_));
             let _ = EnableWindow(self.update, there);
-            let _ = InvalidateRect(Some(self.update), None, true);
+            let _ = InvalidateRect(Some(self.update), None, false);
             if free && GetForegroundWindow() == self.window {
                 let _ = SetFocus(Some(self.start));
             }
@@ -507,7 +526,7 @@ impl Launcher {
 
     fn status(&self) -> (String, COLORREF) {
         match &self.state {
-            State::Idle => (self.note.clone(), DIM),
+            State::Idle => (format!("{}\n{HINT}", self.note).trim().to_owned(), DIM),
             State::Lacking(all) => {
                 let all: Vec<_> = all.iter().map(Need::describe).collect();
                 (
@@ -521,8 +540,11 @@ impl Launcher {
                 (format!("{}\n{far}You can go on working meanwhile.", self.step), DIM)
             }
             State::Starting(_) => ("Starting Linux. This takes a few seconds.".into(), DIM),
-            State::Running(_) => ("The desktop is running.".into(), DIM),
-            State::Failed(why) => (format!("{why}\nMore in {}", self.log().display()), WRONG),
+            State::Running(_) => (
+                format!("The desktop is running. Win+O switches the OS in it.\n{HINT}"),
+                DIM,
+            ),
+            State::Failed(why) => (format!("{why}\nMore in %LOCALAPPDATA%\\anytux\\log.txt"), WRONG),
         }
     }
 
@@ -548,11 +570,10 @@ impl Launcher {
             let dc = BeginPaint(self.window, &mut paint);
             SetBkMode(dc, TRANSPARENT);
             let (status, tone) = self.status();
-            let hint = "Win+Shift+Q closes the desktop and everything open in it.\nCtrl+Alt+Home goes back to Windows and leaves it running.";
             for (text, font, color, area, format) in [
-                ("Anytux", 0, BRIGHT, [28, 20, 220, 36], DT_SINGLELINE),
-                (&*status, 2, tone, STATUS, DT_WORDBREAK | DT_END_ELLIPSIS),
-                (hint, 2, DIM, [28, 300, 404, 42], DT_WORDBREAK),
+                ("Anytux", TITLE, BRIGHT, [28, 12, 160, 38], DT_SINGLELINE),
+                ("Operating system", TEXT, DIM, [30, 62, 300, 20], DT_SINGLELINE),
+                (&*status, TEXT, tone, STATUS, DT_CENTER | DT_WORDBREAK | DT_END_ELLIPSIS),
             ] {
                 SelectObject(dc, self.fonts[font].into());
                 SetTextColor(dc, color);
@@ -567,71 +588,157 @@ impl Launcher {
         let id = item.CtlID as usize;
         let has = |flag: ODS_FLAGS| item.itemState.0 & flag.0 != 0;
         let (off, down) = (has(ODS_DISABLED), has(ODS_SELECTED));
-        let lit = match id {
-            FULLSCREEN => self.full,
-            FIREFOX => self.fox,
-            MICROPHONE => self.mic,
-            UPGRADE => true,
-            _ => false,
-        };
-        let fill = match (id, off, down) {
-            (START, false, false) => ACCENT,
-            (START, false, true) => ACCENT_DOWN,
-            _ => RAISED,
-        };
-        let edge = if has(ODS_FOCUS) && !off {
-            BRIGHT
-        } else if lit && !off {
-            ACCENT
-        } else {
-            fill
-        };
-        let tone = if off { DIM } else { BRIGHT };
-        let font = self.fonts[if id == START { 1 } else { 2 }];
-        let draw = |fill, edge, tone| draw_box(item, fill, edge, tone, font, self.scale(12), self.scale(2));
-        draw(fill, edge, tone);
-        let Some(done) = self
-            .progress
-            .filter(|_| id == START && matches!(self.state, State::Installing(_)))
-        else {
-            return;
-        };
-        // The part that is done is the same button in another color.
-        let (dc, area) = (item.hDC, item.rcItem);
-        let end = area.left + (f64::from(area.right - area.left) * done.share()) as i32;
-        // SAFETY: Windows gave the drawing context, which is left as it was.
-        unsafe {
-            let before = SaveDC(dc);
-            IntersectClipRect(dc, area.left, area.top, end, area.bottom);
-            draw(ACCENT_DOWN, ACCENT_DOWN, BRIGHT);
-            let _ = RestoreDC(dc, before);
+        match id {
+            START => self.draw_start(item, off, down),
+            FULLSCREEN | MICROPHONE | FIREFOX | DISTROS => self.draw_row(item, off, down),
+            OS.. => {
+                if let Some(tile) = self.tiles.get(id - OS) {
+                    self.draw_tile(item, tile, off, down);
+                }
+            }
+            _ => {
+                let fill = if down { RAISED_DOWN } else { RAISED };
+                let (tone, radius) = (if off { DIM } else { BRIGHT }, item.rcItem.bottom / 2);
+                draw::push_button(item, fill, tone, self.fonts[TEXT], radius, self.scale(2));
+            }
         }
     }
-}
 
-/// Draws a button with its text.
-fn draw_box(item: &DRAWITEMSTRUCT, fill: COLORREF, edge: COLORREF, tone: COLORREF, font: HFONT, round: i32, line: i32) {
-    let (dc, mut area) = (item.hDC, item.rcItem);
-    // SAFETY: Windows gave the drawing context for this; what is made here is
-    // deselected before it is deleted.
-    unsafe {
-        let back = CreateSolidBrush(BACK);
-        FillRect(dc, &area, back);
-        let _ = DeleteObject(back.into());
-        let (brush, pen) = (CreateSolidBrush(fill), CreatePen(PS_INSIDEFRAME, line, edge));
-        let old = (SelectObject(dc, brush.into()), SelectObject(dc, pen.into()));
-        let _ = RoundRect(dc, area.left, area.top, area.right, area.bottom, round, round);
-        SelectObject(dc, old.0);
-        SelectObject(dc, old.1);
-        let _ = DeleteObject(brush.into());
-        let _ = DeleteObject(pen.into());
-        let mut text = [0; 64];
-        let n = GetWindowTextW(item.hwndItem, &mut text) as usize;
-        SetBkMode(dc, TRANSPARENT);
-        SetTextColor(dc, tone);
-        let old = SelectObject(dc, font.into());
-        DrawTextW(dc, &mut text[..n], &mut area, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-        SelectObject(dc, old);
+    fn draw_start(&self, item: &DRAWITEMSTRUCT, off: bool, down: bool) {
+        let canvas = Canvas::new(item.hDC, item.rcItem, BACK);
+        let all = [0, 0, canvas.width(), canvas.height()];
+        let fill = match (off, down) {
+            (true, _) => RAISED,
+            (_, true) => ACCENT_DOWN,
+            _ => ACCENT,
+        };
+        let radius = self.scale(12);
+        let edge = draw::focused(item).then_some((self.scale(2), FOCUS));
+        canvas.round(all, radius, fill, edge);
+        let done = self.progress.filter(|_| matches!(self.state, State::Installing(_)));
+        if let Some(done) = done {
+            // The part that is done is the same button in another color.
+            canvas.only_until((f64::from(canvas.width()) * done.share()) as i32);
+            canvas.round(all, radius, ACCENT_DOWN, None);
+        }
+        let tone = if off && done.is_none() { DIM } else { BRIGHT };
+        canvas.text(&draw::label(item.hwndItem), self.fonts[BUTTON], tone, all, DT_CENTER);
+    }
+
+    /// One of the settings, which together look like a single box.
+    fn draw_row(&self, item: &DRAWITEMSTRUCT, off: bool, down: bool) {
+        let canvas = Canvas::new(item.hDC, item.rcItem, BACK);
+        let at = |v| self.scale(v);
+        let (width, height, radius) = (canvas.width(), canvas.height(), at(12));
+        let (name, on) = match item.CtlID as usize {
+            FULLSCREEN => ("Full screen", Some(self.full)),
+            MICROPHONE => ("Microphone", Some(self.mic)),
+            FIREFOX => ("Open Firefox at the start", Some(self.fox)),
+            _ => ("Programs from", None),
+        };
+        // The first and the last have round corners; what of them would be
+        // at the other end is outside the picture.
+        let (top, bottom) = match item.CtlID as usize {
+            FULLSCREEN => (0, height + radius),
+            DISTROS => (-radius, height + radius),
+            _ => (-radius, height + 2 * radius),
+        };
+        let fill = if down { RAISED_DOWN } else { RAISED };
+        canvas.round([0, top, width, bottom], radius, fill, None);
+        if on.is_some() {
+            canvas.lines(&[(at(14), height), (width - at(14), height)], at(1), LINE);
+        }
+        let tone = if off { DIM } else { BRIGHT };
+        canvas.text(name, self.fonts[TEXT], tone, [at(14), 0, at(220), height], DT_LEFT);
+        let middle = height / 2;
+        match on {
+            Some(on) => {
+                let (w, h) = (at(36), at(20));
+                let (x, y) = (width - at(14) - w, middle - h / 2);
+                let (track, knob) = match (on, off) {
+                    (true, false) => (ACCENT, BRIGHT),
+                    (true, true) => (draw::mix(RAISED, ACCENT, 50), DIM),
+                    (false, _) => (LINE, if off { DIM } else { BRIGHT }),
+                };
+                canvas.round([x, y, w, h], h / 2, track, None);
+                let size = h - 2 * at(2);
+                let left = if on { x + w - at(2) - size } else { x + at(2) };
+                canvas.round([left, y + at(2), size, size], size / 2, knob, None);
+            }
+            None => {
+                let (x, far, high) = (width - at(20), at(4), at(3));
+                for way in [-1, 1] {
+                    let y = middle + way * high;
+                    canvas.lines(&[(x - far, y), (x, y + way * far), (x + far, y)], at(1).max(1), DIM);
+                }
+                let value = self.choice.describe();
+                canvas.text(
+                    &value,
+                    self.fonts[TEXT],
+                    DIM,
+                    [at(120), 0, x - at(132), height],
+                    DT_RIGHT,
+                );
+            }
+        }
+        if draw::focused(item) {
+            canvas.frame([0, 0, width, height], radius, (at(2), FOCUS));
+        }
+    }
+
+    fn draw_tile(&self, item: &DRAWITEMSTRUCT, tile: &Tile, off: bool, down: bool) {
+        let canvas = Canvas::new(item.hDC, item.rcItem, BACK);
+        let at = |v| self.scale(v);
+        let (width, height) = (canvas.width(), canvas.height());
+        let chosen = tile.is_chosen(&self.choice);
+        let fill = match (chosen, down) {
+            (_, true) => RAISED_DOWN,
+            (true, _) => RAISED,
+            _ => BACK,
+        };
+        let edge = match (draw::focused(item), chosen) {
+            (true, _) => Some((at(2), FOCUS)),
+            (_, true) => Some((at(2), ACCENT)),
+            _ => None,
+        };
+        canvas.round([0, 0, width, height], at(14), fill, edge);
+        let size = at(46);
+        let (x, y) = ((width - size) / 2, at(9));
+        let badge = [x, y, size, size];
+        let (first, second) = tile.label();
+        match tile {
+            Tile::Add => {
+                canvas.round(badge, at(12), RAISED, None);
+                let (cx, cy, arm) = (x + size / 2, y + size / 2, at(8));
+                let tone = if off { LINE } else { BRIGHT };
+                canvas.lines(&[(cx - arm, cy), (cx + arm, cy)], at(2), tone);
+                canvas.lines(&[(cx, cy - arm), (cx, cy + arm)], at(2), tone);
+            }
+            _ => {
+                // Pale while its programs aren't in the desktop.
+                let there = if tile.is_there(&self.choice) { 100 } else { 55 };
+                canvas.round(badge, at(12), draw::mix(BACK, tile.color(), there), None);
+                let letter: String = first.chars().take(1).collect();
+                let tone = draw::mix(BACK, BRIGHT, there.max(60));
+                canvas.text(&letter, self.fonts[LETTER], tone, badge, DT_CENTER);
+            }
+        }
+        let tone = if chosen || !off { BRIGHT } else { DIM };
+        let wide = width - at(8);
+        canvas.text(
+            &first,
+            self.fonts[SMALL],
+            tone,
+            [at(4), at(60), wide, at(17)],
+            DT_CENTER,
+        );
+        canvas.text(
+            &second,
+            self.fonts[SMALL],
+            DIM,
+            [at(4), at(76), wide, at(16)],
+            DT_CENTER,
+        );
     }
 }
 
@@ -650,12 +757,38 @@ fn press(window: HWND, button: usize) {
     with(|l| l.press_start(account));
 }
 
-/// Shows the menu of distros and does what was picked.
-fn choose(window: HWND) {
-    let Some((button, choice, lists, fonts)) = with(|l| (l.distros, l.choice.clone(), l.lists.clone(), l.fonts)) else {
+/// Switches to the OS of a tile, or shows the menu of more.
+fn switch(window: HWND, at: usize) {
+    let found = with(|l| Some((l.tiles.get(at)?.clone(), *l.tile_buttons.get(at)?, l.tiles.clone())));
+    let Some((tile, button, tiles)) = found.flatten() else {
         return;
     };
-    let pick = match choice::ask(window, button, &choice, &lists) {
+    let name = match tile {
+        Tile::Arch => String::new(),
+        Tile::Distro(name) => name,
+        Tile::Add => return choose(window, button, Some(&tiles)),
+    };
+    with(|l| {
+        if name.is_empty() || l.choice.has(&name) {
+            l.choice.terminal = name;
+            l.keep();
+        } else {
+            l.add(name, None, true);
+        }
+    });
+}
+
+/// Shows a menu below a button and does what was picked: whose programs are
+/// wanted or, next to these tiles, which other OS there is to switch to.
+fn choose(window: HWND, button: HWND, beside: Option<&[Tile]>) {
+    let Some((choice, lists, fonts)) = with(|l| (l.choice.clone(), l.lists.clone(), l.fonts)) else {
+        return;
+    };
+    let asked = match beside {
+        Some(tiles) => choice::ask_more(window, button, tiles, &choice, &lists),
+        None => choice::ask(window, button, &choice, &lists),
+    };
+    let pick = match asked {
         Ok(Some(pick)) => pick,
         Ok(None) => return,
         Err(e) => return complain(&format!("{e:#}")),
@@ -668,10 +801,11 @@ fn choose(window: HWND) {
     };
     match pick {
         Pick::Remove(name) => change(&|c| c.remove(&name)),
-        Pick::Terminal(name) => change(&|c| c.terminal.clone_from(&name)),
-        Pick::Add(name) => _ = with(|l| l.add(name, None)),
+        Pick::Switch(name) if choice.has(&name) => change(&|c| c.terminal.clone_from(&name)),
+        Pick::Switch(name) => _ = with(|l| l.add(name, None, true)),
+        Pick::Add(name) => _ = with(|l| l.add(name, None, false)),
         Pick::Install(name) => match account::ask(window, fonts, Some(suggested_name())) {
-            Ok(Some(account)) => _ = with(|l| l.add(name, Some(account))),
+            Ok(Some(account)) => _ = with(|l| l.add(name, Some(account), true)),
             Ok(None) => {}
             Err(e) => complain(&format!("{e:#}")),
         },
@@ -689,7 +823,12 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
         WM_COMMAND => {
             match w.0 & 0xffff {
                 button @ (START | ACCOUNT) => press(window, button),
-                DISTROS => choose(window),
+                DISTROS => {
+                    if let Some(button) = with(|l| l.distros) {
+                        choose(window, button, None);
+                    }
+                }
+                tile @ OS.. => switch(window, tile - OS),
                 UPGRADE => _ = with(Launcher::press_upgrade),
                 UPDATE => _ = with(Launcher::press_update),
                 LICENSES => _ = with(|l| l.show_licenses()),
@@ -742,6 +881,8 @@ pub fn main(wsl: Wsl, entry: String, releases: Releases, upgraded: bool) -> Resu
         }
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_SYSTEM_AWARE);
         clean_up();
+        draw::start();
+        draw::dark_menus();
         let local = std::env::var_os("LOCALAPPDATA").context("no folder for settings")?;
         let module: HINSTANCE = GetModuleHandleW(None)?.into();
         let class = WNDCLASSW {
@@ -759,7 +900,7 @@ pub fn main(wsl: Wsl, entry: String, releases: Releases, upgraded: bool) -> Resu
         let style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN;
         let mut size = RECT {
             right: scale(460),
-            bottom: scale(358),
+            bottom: scale(510),
             ..Default::default()
         };
         AdjustWindowRectExForDpi(&mut size, style, false, WS_EX_CONTROLPARENT, dpi)?;
@@ -778,9 +919,13 @@ pub fn main(wsl: Wsl, entry: String, releases: Releases, upgraded: bool) -> Resu
             Some(module),
             None,
         )?;
-        let dark = 1i32;
+        let (dark, back) = (1i32, BACK);
         let _ = DwmSetWindowAttribute(window, DWMWA_USE_IMMERSIVE_DARK_MODE, (&raw const dark).cast(), 4);
-        let font = |size: i32, weight: i32| {
+        // The title bar is of one piece with the rest, where the name stands.
+        for what in [DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR] {
+            let _ = DwmSetWindowAttribute(window, what, (&raw const back).cast(), 4);
+        }
+        let font = |size: i32, weight: i32, name: PCWSTR| {
             CreateFontW(
                 -scale(size),
                 0,
@@ -795,7 +940,7 @@ pub fn main(wsl: Wsl, entry: String, releases: Releases, upgraded: bool) -> Resu
                 CLIP_DEFAULT_PRECIS,
                 CLEARTYPE_QUALITY,
                 0,
-                w!("Segoe UI"),
+                name,
             )
         };
         let button = |id: usize, [x, y, width, height]: [i32; 4]| {
@@ -814,16 +959,21 @@ pub fn main(wsl: Wsl, entry: String, releases: Releases, upgraded: bool) -> Resu
                 None,
             )
         };
+        // Before the rest, so that the Tab key comes to them first.
+        let tile_buttons = (0..5).map(|i| button(OS + i, [28 + 82 * i as i32, 88, 76, 98]));
+        let tile_buttons = tile_buttons.collect::<windows::core::Result<Vec<_>>>()?;
         let mut launcher = Launcher {
             window,
-            start: button(START, [28, 124, 404, 60])?,
-            fullscreen: button(FULLSCREEN, [28, 196, 128, 40])?,
-            microphone: button(MICROPHONE, [166, 196, 128, 40])?,
-            firefox: button(FIREFOX, [304, 196, 128, 40])?,
-            distros: button(DISTROS, [28, 246, 404, 40])?,
-            update: button(UPDATE, [156, 24, 100, 28])?,
-            account: button(ACCOUNT, [264, 24, 80, 28])?,
-            upgrade: button(UPGRADE, [28, 354, 404, 40])?,
+            tile_buttons,
+            start: button(START, [28, 370, 404, 46])?,
+            fullscreen: button(FULLSCREEN, [28, 200, 404, 38])?,
+            microphone: button(MICROPHONE, [28, 238, 404, 38])?,
+            firefox: button(FIREFOX, [28, 276, 404, 38])?,
+            distros: button(DISTROS, [28, 314, 404, 38])?,
+            tiles: Vec::new(),
+            update: button(UPDATE, [162, 18, 100, 28])?,
+            account: button(ACCOUNT, [270, 18, 78, 28])?,
+            upgrade: button(UPGRADE, [28, 506, 404, 40])?,
             releases,
             newer: None,
             upgrading: false,
@@ -845,17 +995,23 @@ pub fn main(wsl: Wsl, entry: String, releases: Releases, upgraded: bool) -> Resu
             note: if upgraded {
                 format!("Anytux was updated. This is {}.", env!("CARGO_PKG_VERSION"))
             } else {
-                "A Linux desktop in a window, with the programs of any distro.".into()
+                String::new()
             },
             full: true,
             fox: false,
             mic: true,
             seek: true,
-            fonts: [font(24, 600), font(18, 600), font(14, 400)],
+            fonts: [
+                font(26, 600, w!("Segoe UI Variable Display")),
+                font(16, 600, w!("Segoe UI Variable Text")),
+                font(13, 400, w!("Segoe UI Variable Text")),
+                font(12, 400, w!("Segoe UI Variable Small")),
+                font(25, 600, w!("Segoe UI Variable Display")),
+            ],
         };
         SetWindowTextW(launcher.account, w!("Account"))?;
         SetWindowTextW(launcher.update, w!("Update Linux"))?;
-        SetWindowTextW(button(LICENSES, [352, 24, 80, 28])?, w!("Licenses"))?;
+        SetWindowTextW(button(LICENSES, [356, 18, 76, 28])?, w!("Licenses"))?;
         crate::install::adopt_settings(&launcher.folder);
         if let Ok(kept) = std::fs::read_to_string(launcher.settings()) {
             launcher.full = !kept.contains("fullscreen=false");
@@ -871,6 +1027,8 @@ pub fn main(wsl: Wsl, entry: String, releases: Releases, upgraded: bool) -> Resu
         launcher.check();
         launcher.list();
         launcher.refresh();
+        // Shows where the keyboard is only once that is used.
+        SendMessageW(window, WM_CHANGEUISTATE, Some(WPARAM(UIS_INITIALIZE as usize)), None);
         let start = launcher.start;
         LAUNCHER.set(Some(launcher));
         SetTimer(Some(window), 1, 150, None);

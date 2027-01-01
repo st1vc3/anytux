@@ -31,7 +31,7 @@ hl.config({
             inactive_border = "rgba(595959aa)",
         },
     },
-    decoration = { rounding = 10 },
+    decoration = { rounding = 10, blur = { enabled = true, size = 8, passes = 3 } },
     dwindle = { preserve_split = true },
     -- Keys repeat when Windows says so, and not by themselves.
     input = { repeat_rate = 0 },
@@ -43,18 +43,26 @@ hl.config({
     cursor = { no_hardware_cursors = 1 },
 })
 
+-- Frosted glass behind the bar and the starter, but not around their corners.
+for _, name in ipairs({ "waybar", "launcher" }) do
+    hl.layer_rule({ match = { namespace = name }, blur = true, ignore_alpha = 0.3 })
+end
+
 hl.on("hyprland.start", function()
     -- Your own settings for the bar go first.
-    hl.exec_cmd("ls ~/.config/waybar/config* > /dev/null 2>&1 && exec waybar || exec waybar -c /usr/lib/anytux/waybar.jsonc")
+    hl.exec_cmd("ls ~/.config/waybar/config* ~/.config/waybar/style.css 2> /dev/null | grep -q . && exec waybar || exec waybar -c /usr/lib/anytux/waybar.jsonc -s /usr/lib/anytux/waybar.css")
+    -- Your own picture; without one it stays Hyprland's.
+    hl.exec_cmd("for picture in ~/.config/anytux/wallpaper.*; do [ -f \"$picture\" ] && exec swaybg -m fill -i \"$picture\"; done")
 end)
 
 local super = "SUPER"
--- With the shell of another distro, if one was chosen in the launcher.
+-- In the OS that was chosen in the launcher, or since then with Win+O.
 local terminal = os.getenv("ANYTUX_TERMINAL") or "foot"
 hl.bind(super .. " + Return", hl.dsp.exec_cmd(terminal))
 hl.bind(super .. " + Q", hl.dsp.exec_cmd(terminal))
-hl.bind(super .. " + Space", hl.dsp.exec_cmd("fuzzel"))
-hl.bind(super .. " + R", hl.dsp.exec_cmd("fuzzel"))
+hl.bind(super .. " + Space", hl.dsp.exec_cmd("/usr/lib/anytux/starter"))
+hl.bind(super .. " + R", hl.dsp.exec_cmd("/usr/lib/anytux/starter"))
+hl.bind(super .. " + O", hl.dsp.exec_cmd("/usr/lib/anytux/os pick"))
 hl.bind(super .. " + E", hl.dsp.exec_cmd("thunar"))
 hl.bind(super .. " + C", hl.dsp.window.close())
 hl.bind(super .. " + V", hl.dsp.window.float({ action = "toggle" }))

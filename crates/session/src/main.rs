@@ -457,14 +457,13 @@ mod linux {
         let for_programs = here.join("for-programs.so");
         let pulse = format!("unix:{}", runtime.join("pulse/native").display());
         let mode = format!("{}x{}@{}", o.size.0, o.size.1, o.fps);
-        let (mut wsl, mut terminal) = (String::new(), "foot".to_owned());
+        let mut wsl = String::new();
         if !o.distros.is_empty() {
             invite(&here, &runtime)?;
             wsl = output("wslpath", &["-u", &o.wsl]).context("finding wsl.exe")?;
-            if !o.terminal.is_empty() {
-                terminal = guests::shell(&o.terminal);
-            }
         }
+        fs::write(runtime.join("os"), &o.terminal)?; // for linux/os.sh, which may change it
+        let terminal = format!("{} terminal", here.join("os").display());
         let data = std::env::var("XDG_DATA_DIRS").unwrap_or("/usr/local/share:/usr/share".into());
         let data = format!("{}:{data}", runtime.join("share").display());
         // SAFETY: the other thread only reads its input.
@@ -478,9 +477,10 @@ mod linux {
                 ("GALLIUM_DRIVER", "d3d12"),
                 ("LIBVA_DRIVER_NAME", "d3d12"),
                 ("MESA_D3D12_DEFAULT_ADAPTER_NAME", &o.gpu),
-                ("PULSE_SERVER", &pulse), // in place of WSL's own sound
-                ("XDG_DATA_DIRS", &data), // with the programs of other distros
-                ("ANYTUX_WSL", &wsl),     // for linux/in.sh
+                ("PULSE_SERVER", &pulse),                 // in place of WSL's own sound
+                ("XDG_DATA_DIRS", &data),                 // with the programs of other distros
+                ("ANYTUX_WSL", &wsl),                     // for linux/in.sh
+                ("ANYTUX_DISTROS", &o.distros.join(" ")), // for linux/os.sh
                 ("ANYTUX_TERMINAL", &terminal),
                 ("ANYTUX_MODE", &mode), // for hyprland.lua, as is the next
                 ("ANYTUX_PRELOAD", for_programs.to_str().context("an odd folder")?),

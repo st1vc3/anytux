@@ -25,7 +25,7 @@ struct Dialog {
     /// Whether the first one is the name.
     new: bool,
     wrong: &'static str,
-    fonts: [HFONT; 3],
+    fonts: Fonts,
     raised: HBRUSH,
     /// Set when it is over.
     answer: Option<Option<Account>>,
@@ -117,7 +117,9 @@ impl Dialog {
             for (i, (label, _)) in self.fields.iter().enumerate() {
                 let y = FIRST + STEP * i as i32;
                 write(label, 2, BRIGHT, [28, y - 22, WIDTH, 20], DT_SINGLELINE);
-                FillRect(dc, &self.area([28, y, WIDTH, 34]), self.raised);
+                let field = Canvas::new(dc, self.area([28, y, WIDTH, 34]), BACK);
+                let all = [0, 0, field.width(), field.height()];
+                field.round(all, self.scale(8), RAISED, Some((self.scale(1), LINE)));
             }
             let mut layout = [0; 9];
             let _ = GetKeyboardLayoutNameW(&mut layout);
@@ -137,10 +139,10 @@ impl Dialog {
         let fill = match (item.CtlID as usize, has(ODS_SELECTED)) {
             (OK, false) => ACCENT,
             (OK, true) => ACCENT_DOWN,
-            _ => RAISED,
+            (_, false) => RAISED,
+            (_, true) => RAISED_DOWN,
         };
-        let edge = if has(ODS_FOCUS) { BRIGHT } else { fill };
-        draw_box(item, fill, edge, BRIGHT, self.fonts[2], self.scale(12), self.scale(2));
+        draw::push_button(item, fill, BRIGHT, self.fonts[TEXT], self.scale(10), self.scale(2));
     }
 }
 
@@ -195,7 +197,7 @@ extern "system" fn on_message(window: HWND, message: u32, w: WPARAM, l: LPARAM) 
 
 /// Shows the questions until they are answered; `None` if the user would
 /// rather not. For a new user, `name` is what to suggest.
-pub fn ask(owner: HWND, fonts: [HFONT; 3], name: Option<String>) -> Result<Option<Account>> {
+pub fn ask(owner: HWND, fonts: Fonts, name: Option<String>) -> Result<Option<Account>> {
     // SAFETY: Win32 calls whose arguments live across them; the window
     // procedure is a plain function, and all this is on the owner's thread.
     unsafe {
@@ -240,8 +242,11 @@ pub fn ask(owner: HWND, fonts: [HFONT; 3], name: Option<String>) -> Result<Optio
             Some(module),
             None,
         )?;
-        let dark = 1i32;
+        let (dark, back) = (1i32, BACK);
         let _ = DwmSetWindowAttribute(window, DWMWA_USE_IMMERSIVE_DARK_MODE, (&raw const dark).cast(), 4);
+        for what in [DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR] {
+            let _ = DwmSetWindowAttribute(window, what, (&raw const back).cast(), 4);
+        }
         let child = |class: PCWSTR, id: usize, style: i32, [x, y, width, height]: [i32; 4]| {
             CreateWindowExW(
                 Default::default(),

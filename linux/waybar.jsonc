@@ -3,7 +3,15 @@
 {
     "include": ["/etc/xdg/waybar/config.jsonc"],
     // The standard ones are for Sway.
-    "modules-left": ["hyprland/workspaces"],
+    "modules-left": ["custom/os", "hyprland/workspaces"],
+    // Which OS terminals open in. A click switches it; see linux/os.sh.
+    "custom/os": {
+        "exec": "/usr/lib/anytux/os name",
+        "interval": "once",
+        "signal": 8,
+        "on-click": "/usr/lib/anytux/os pick",
+        "tooltip-format": "Switch the OS (Win+O)"
+    },
     "modules-center": ["hyprland/window"],
     "hyprland/window": { "max-length": 80 },
     // Without "mpd", a music player that isn't installed.

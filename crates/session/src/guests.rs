@@ -58,7 +58,7 @@ fn format_parts(text: &str) -> impl Iterator<Item = &str> {
 
 /// Opens a terminal with the distro's shell. Its title would be the path of
 /// wsl.exe otherwise.
-pub fn shell(distro: &str) -> String {
+fn shell(distro: &str) -> String {
     format!("foot -o locked-title=yes -T {distro} {IN} {distro}")
 }
 

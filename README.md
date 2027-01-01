@@ -54,14 +54,17 @@ Needs an NVIDIA graphics card with a current driver, and Windows 11.
 | Ctrl+Alt+Home | Back to Windows; the desktop keeps running |
 | Win+Q, Win+Enter | Terminal |
 | Win+Space, Win+R | Start a program |
+| Win+O | Switch the OS that terminals open in |
 | Win+E | Files (Thunar) |
 | Win+C | Close a window |
 | Win+V | Let a window float, or put it back |
 | Win+arrows | Go to another window |
 | Win+1 … 0 | Go to a workspace; with Shift, move the window there |
 
-- **Status bar:** click a workspace's number to go there. It lists those that have
-  windows, and the one you are on.
+- **Status bar:** click the OS at its left to switch to another, or a workspace's number
+  to go there. It lists those that have windows, and the one you are on.
+- **Wallpaper:** put a picture at `~/.config/anytux/wallpaper.jpg` in Linux, or `.png`. It
+  fills the screen from the desktop's next start. Without one it's Hyprland's own.
 - **Held keys** repeat as set in Windows, not in Hyprland, whose `repeat_rate`
   is 0 on purpose: over remote control a key's release can come late or never,
   and Linux would go on repeating it. Shortcuts with the Windows key happen once,
@@ -86,20 +89,24 @@ Needs an NVIDIA graphics card with a current driver, and Windows 11.
   which the status bar needs for its icons.
 
 Your own Hyprland settings go in `~/.config/anytux/hyprland.lua` in Linux, and those
-for the status bar, which replace Anytux's, in `~/.config/waybar/config.jsonc`. The
+for the status bar and the starter, which replace Anytux's, in `~/.config/waybar` and
+`~/.config/fuzzel/fuzzel.ini`. The
 launcher keeps its settings and log in `%LOCALAPPDATA%\anytux`, and the desktop
 keeps logs in `~/.local/share/anytux/logs`.
 
 ### Other distros
 
-**Distros** in the launcher chooses whose programs are in the desktop: any number of
-the distros you have in WSL, and all that `wsl --list --online` offers, which it installs
-first. Those need a user name and a password of their own. The change counts from the
-desktop's next start.
+Under **Operating system** in the launcher, click the one to work in: Arch Linux or a
+distro you have in WSL. Terminals (Win+Q) then open in it, and its programs are in the
+desktop too. **Add** has all that `wsl --list --online` offers, and installs the one you
+choose, which needs a user name and a password of its own. **Programs from** chooses whose
+programs are there besides, from any number of distros. All this counts from the desktop's
+next start. While it runs, Win+O switches between the distros that are in it, until you
+close it.
 
 - The programs are in the starter (Win+Space) with the distro's name behind theirs, and
-  so is a terminal for each distro. **Terminal opens in** chooses the one for Win+Q.
-  What you start in such a terminal also opens in the desktop.
+  so is a terminal for each distro. What you start in such a terminal also opens in the
+  desktop.
 - Arch Linux is always installed and runs the desktop itself, as most distros have no
   Hyprland, or one that is too old. **Update Linux** and **Account** are only for this Arch.
 - A distro you had before isn't changed. It needs a user with the number 1000, which
@@ -114,7 +121,7 @@ desktop's next start.
   Windows' clock right avoids that.
 - Files copied in another distro's file manager can't be pasted in Windows. Text and
   images can.
-- Taking a distro out of the menu, or uninstalling Anytux, doesn't delete it.
+- Taking a distro out of **Programs from**, or uninstalling Anytux, doesn't delete it.
   `wsl --unregister <name>` does, **with all files in it**.
 
 Tried with a window from every distro that WSL offered in December 2026, 25 of them at

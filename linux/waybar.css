@@ -1,0 +1,75 @@
+/* The status bar's looks. Not used if you have your own in ~/.config/waybar.
+   Hyprland blurs what is behind it. */
+* {
+    font-family: "Adwaita Sans", "Symbols Nerd Font", sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    border: none;
+    border-radius: 0;
+    min-height: 0;
+}
+window#waybar {
+    background: rgba(22, 22, 24, 0.5);
+    color: #f5f5f7;
+}
+#custom-os,
+#workspaces button,
+#window,
+#idle_inhibitor,
+#pulseaudio,
+#network,
+#power-profiles-daemon,
+#cpu,
+#memory,
+#temperature,
+#backlight,
+#keyboard-state,
+#battery,
+#clock,
+#tray,
+#custom-power {
+    margin: 3px 1px;
+    padding: 0 9px;
+    border-radius: 6px;
+    color: #f5f5f7;
+    background: transparent;
+    box-shadow: none;
+    text-shadow: none;
+}
+#custom-os {
+    margin-left: 8px;
+    font-weight: 700;
+}
+#clock {
+    font-weight: 600;
+}
+#custom-power {
+    margin-right: 8px;
+}
+#workspaces button.active {
+    background: rgba(255, 255, 255, 0.22);
+}
+#custom-os:hover,
+#workspaces button:hover,
+#idle_inhibitor:hover,
+#pulseaudio:hover,
+#network:hover,
+#clock:hover,
+#custom-power:hover {
+    background: rgba(255, 255, 255, 0.14);
+}
+#workspaces button.urgent,
+#battery.critical:not(.charging),
+#temperature.critical {
+    background: #ff453a;
+}
+tooltip,
+menu {
+    background: #2c2c2e;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 10px;
+}
+tooltip label,
+menuitem {
+    color: #f5f5f7;
+}
