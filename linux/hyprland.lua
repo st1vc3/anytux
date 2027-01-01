@@ -51,8 +51,8 @@ end
 hl.on("hyprland.start", function()
     -- Your own settings for the bar go first.
     hl.exec_cmd("ls ~/.config/waybar/config* ~/.config/waybar/style.css 2> /dev/null | grep -q . && exec waybar || exec waybar -c /usr/lib/anytux/waybar.jsonc -s /usr/lib/anytux/waybar.css")
-    -- Your own picture; without one it stays Hyprland's.
-    hl.exec_cmd("for picture in ~/.config/anytux/wallpaper.*; do [ -f \"$picture\" ] && exec swaybg -m fill -i \"$picture\"; done")
+    -- Your own picture goes first here too.
+    hl.exec_cmd("for picture in ~/.config/anytux/wallpaper.* /usr/lib/anytux/wallpaper.jpg; do [ -f \"$picture\" ] && exec swaybg -m fill -i \"$picture\"; done")
 end)
 
 local super = "SUPER"

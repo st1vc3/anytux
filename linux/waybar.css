@@ -27,7 +27,7 @@ window#waybar {
 #battery,
 #clock,
 #tray,
-#custom-power {
+#custom-off {
     margin: 3px 1px;
     padding: 0 9px;
     border-radius: 6px;
@@ -43,7 +43,7 @@ window#waybar {
 #clock {
     font-weight: 600;
 }
-#custom-power {
+#custom-off {
     margin-right: 8px;
 }
 #workspaces button.active {
@@ -55,7 +55,7 @@ window#waybar {
 #pulseaudio:hover,
 #network:hover,
 #clock:hover,
-#custom-power:hover {
+#custom-off:hover {
     background: rgba(255, 255, 255, 0.14);
 }
 #workspaces button.urgent,

@@ -51,6 +51,10 @@ mod linux {
     /// desktop's sockets. Only this user may look inside.
     const RUNTIME: &str = "/mnt/wsl/anytux";
 
+    /// What this ends with if the desktop is to start again, as
+    /// crates/launcher/src/start.rs has it too.
+    const RESTART: i32 = 5;
+
     /// Set when it is time to leave.
     static LEAVE: AtomicBool = AtomicBool::new(false);
     extern "C" fn leave(_: libc::c_int) {
@@ -482,7 +486,8 @@ mod linux {
                 ("ANYTUX_WSL", &wsl),                     // for linux/in.sh
                 ("ANYTUX_DISTROS", &o.distros.join(" ")), // for linux/os.sh
                 ("ANYTUX_TERMINAL", &terminal),
-                ("ANYTUX_MODE", &mode), // for hyprland.lua, as is the next
+                ("ANYTUX_SESSION", &std::process::id().to_string()), // for linux/power.sh
+                ("ANYTUX_MODE", &mode),                              // for hyprland.lua, as is the next
                 ("ANYTUX_PRELOAD", for_programs.to_str().context("an odd folder")?),
             ] {
                 std::env::set_var(name, value);
@@ -576,7 +581,8 @@ mod linux {
             }
             std::thread::sleep(Duration::from_millis(50));
         }
-        Ok(0)
+        // From linux/power.sh. Read before the folder is removed.
+        Ok(if runtime.join("restart").exists() { RESTART } else { 0 })
     }
 
     #[cfg(test)]

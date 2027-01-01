@@ -63,8 +63,10 @@ Needs an NVIDIA graphics card with a current driver, and Windows 11.
 
 - **Status bar:** click the OS at its left to switch to another, or a workspace's number
   to go there. It lists those that have windows, and the one you are on.
+- **Power button**, at the right of the bar: restarts the desktop or shuts it down, **with
+  everything open in it** and without asking. Windows goes on.
 - **Wallpaper:** put a picture at `~/.config/anytux/wallpaper.jpg` in Linux, or `.png`. It
-  fills the screen from the desktop's next start. Without one it's Hyprland's own.
+  fills the screen from the desktop's next start. Without one it's Anytux's.
 - **Held keys** repeat as set in Windows, not in Hyprland, whose `repeat_rate`
   is 0 on purpose: over remote control a key's release can come late or never,
   and Linux would go on repeating it. Shortcuts with the Windows key happen once,
@@ -314,6 +316,8 @@ under licenses that allow passing it on together with their notices. Those are i
 [THIRD-PARTY.txt](THIRD-PARTY.txt) and in the program itself, so `anytux.exe`
 can be shared as a single file. `check.sh` collects them anew, and stops if a
 library has a license that nobody has looked at yet.
+
+The wallpaper, `linux/wallpaper.jpg`, is Anytux's own, drawn by `linux/wallpaper.rs`.
 
 The definitions in `crates/sys` are made from headers of
 others, whose notices are in [crates/sys/NOTICES.txt](crates/sys/NOTICES.txt).

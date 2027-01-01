@@ -6,13 +6,13 @@ O=$(mktemp -d); WIN="env CARGO_TARGET_DIR=$ANYTUX_HOME/target-win ANYTUX_FILES_F
 T="--target x86_64-pc-windows-gnu"; B=$CARGO_TARGET_DIR/release
 pack() { # the Linux programs, as they will be in /usr/lib/anytux
     P=$O/pack; mkdir "$P" &&
-        cp "$B/anytux-session" "$B/anytux-agent" "$B/anytux-video" linux/hyprland.lua linux/waybar.jsonc linux/waybar.css linux/fuzzel.ini "$P" &&
+        cp "$B/anytux-session" "$B/anytux-agent" "$B/anytux-video" linux/hyprland.lua linux/waybar.jsonc linux/waybar.css linux/fuzzel.ini linux/wallpaper.jpg "$P" &&
         cp linux/in.sh "$P/in" && cp linux/enter.sh "$P/enter" && cp linux/programs.sh "$P/programs" &&
-        cp linux/os.sh "$P/os" && cp linux/starter.sh "$P/starter" &&
+        cp linux/os.sh "$P/os" && cp linux/power.sh "$P/power" && cp linux/starter.sh "$P/starter" &&
         cp "$B/libanytux_drv_video.so" "$P/anytux_drv_video.so" &&
         cp "$B/libanytux_for_hyprland.so" "$P/for-hyprland.so" &&
         cp "$B/libanytux_for_programs.so" "$P/for-programs.so" &&
-        strip "$P"/anytux-* "$P"/*.so && chmod 755 "$P"/* && chmod 644 "$P/hyprland.lua" "$P"/waybar.* "$P/fuzzel.ini" &&
+        strip "$P"/anytux-* "$P"/*.so && chmod 755 "$P"/* && chmod 644 "$P/hyprland.lua" "$P"/waybar.* "$P/fuzzel.ini" "$P/wallpaper.jpg" &&
         tar -c --sort=name --mtime=@0 --owner=0 --group=0 -C "$P" . | gzip -9n > "$ANYTUX_HOME/linux.tar.gz"
 }
 cargo fmt --all

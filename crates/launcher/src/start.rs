@@ -162,16 +162,17 @@ impl Linux {
         }
     }
 
-    /// Asks it to end, which it does when its input closes.
-    fn stop(mut self) -> String {
+    /// Asks it to end, which it does when its input closes. Gives what it said
+    /// and its exit code.
+    fn stop(mut self) -> (String, Option<i32>) {
         drop(self.child.stdin.take());
         let end = Instant::now() + Duration::from_secs(8);
         while Instant::now() < end && matches!(self.child.try_wait(), Ok(None)) {
             std::thread::sleep(Duration::from_millis(20));
         }
         let _ = self.child.kill();
-        let _ = self.child.wait();
-        std::mem::take(&mut *self.log.lock().unwrap())
+        let code = self.child.wait().ok().and_then(|status| status.code());
+        (std::mem::take(&mut *self.log.lock().unwrap()), code)
     }
 }
 
@@ -199,6 +200,9 @@ fn guests(wsl: &Wsl, o: &Options) -> Result<String> {
 
 /// The exit code for when something has to be installed first.
 pub const NEEDS_SETUP: i32 = 3;
+/// What Linux ends with if the desktop is to start again, as anytux-session
+/// has it too.
+const RESTART: i32 = 5;
 
 pub fn run(wsl: &Wsl, o: &Options) -> Result<i32> {
     let there = match check(wsl) {
@@ -210,6 +214,18 @@ pub fn run(wsl: &Wsl, o: &Options) -> Result<i32> {
         }
     };
     install_files(wsl, &there)?;
+    loop {
+        let (code, again) = show(wsl, o)?;
+        if !again {
+            return Ok(code);
+        }
+        println!("--- starting again");
+    }
+}
+
+/// Runs the desktop once. Gives the window's exit code, and whether someone
+/// chose in the desktop to start it again.
+fn show(wsl: &Wsl, o: &Options) -> Result<(i32, bool)> {
     let main = screen()?;
     let or = |given: u32, own: u32| if given == 0 { own } else { given };
     let even = |n: u32| n & !1;
@@ -252,12 +268,13 @@ pub fn run(wsl: &Wsl, o: &Options) -> Result<i32> {
         writeln!(window.stdin.take().context("no input")?, "{key}")?;
         Ok(window.wait()?.code().unwrap_or(1))
     });
-    let log = linux.stop();
-    if let Err(e) = &shown {
+    let (log, ended) = linux.stop();
+    let again = ended == Some(RESTART);
+    if !again && let Err(e) = &shown {
         println!("Error: {e:#}");
     }
     println!("--- linux\n{log}");
-    Ok(shown.unwrap_or(1))
+    Ok((shown.unwrap_or(1), again))
 }
 
 /// What in a failed start's output says why.
