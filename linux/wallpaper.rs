@@ -1,6 +1,6 @@
-//! Renders Anytux's wallpaper: twisted bands around a warm light. Needs
+//! Renders Anytux's wallpaper: a fan of thin ribbons around a warm light. Needs
 //! nothing but Rust and ffmpeg:
-//!   rustc -O linux/wallpaper.rs -o /tmp/wallpaper && /tmp/wallpaper 3840 2160 3 |
+//!   rustc --edition 2024 -O linux/wallpaper.rs -o /tmp/wallpaper && /tmp/wallpaper 3840 2160 3 |
 //!     ffmpeg -f image2pipe -c:v ppm -i - -q:v 2 -y linux/wallpaper.jpg
 use std::io::Write;
 use std::ops::{Add, Mul, Sub};
@@ -40,31 +40,53 @@ impl V {
     }
 }
 
-/// Radius, half width, half thickness, where its twist begins, tilt.
-const BANDS: [(f32, f32, f32, f32, f32); 4] = [
-    (2.35, 0.62, 0.085, 0.3, 0.10),
-    (1.72, 0.56, 0.080, 1.1, -0.16),
-    (1.14, 0.46, 0.070, 1.9, 0.22),
-    (0.64, 0.34, 0.055, 2.7, -0.28),
-];
+/// The sheets lie in a ring of this radius and open like a fan, which turns
+/// once on its way around.
+const SHEETS: usize = 14;
+const RING: f32 = 1.5;
+const LONG: f32 = 1.45;
+const THICK: f32 = 0.022;
+const OPEN: f32 = 2.8;
+const CURL: f32 = 0.2;
+/// How much longer and shorter the sheets get, twice on the way around.
+const WAVE: f32 = 0.08;
 
-/// How far it is to the nearest band.
-fn far(p: V) -> f32 {
-    let mut least = f32::MAX;
-    for (radius, wide, thick, start, tilt) in BANDS {
-        let (s, c) = tilt.sin_cos();
-        let (x, y, z) = (p.0 * c + p.2 * s, p.1, p.2 * c - p.0 * s);
-        let around = y.atan2(x);
-        let (out, up) = ((x * x + y * y).sqrt() - radius, z);
-        // Half a turn on the way around, so that it has only one side.
-        let (s, c) = (around * 0.5 + start).sin_cos();
-        let (a, b) = ((out * c + up * s).abs() - wide, (up * c - out * s).abs() - thick);
-        let round = 0.05;
-        let (a, b) = (a + round, b + round);
-        let edge = (a.max(0.0).powi(2) + b.max(0.0).powi(2)).sqrt() + a.max(b).min(0.0) - round;
-        least = least.min(edge);
+/// How far it is to the nearest sheet, which one that is, and how far out on it.
+fn sheet(p: V) -> (f32, f32, f32) {
+    let around = p.1.atan2(p.0);
+    let middle = (p.0 * p.0 + p.1 * p.1).sqrt();
+    let (out, up) = (middle - RING, p.2);
+    let middle = middle.max(0.05);
+    let mut least = (f32::MAX, 0.0, 0.0);
+    for k in 0..SHEETS {
+        let which = k as f32 / (SHEETS - 1) as f32;
+        let (s, c) = (around + 1.4 + (which - 0.5) * OPEN).sin_cos();
+        let (u, v) = (out * c + up * s + 0.2, up * c - out * s);
+        let long = LONG * (1.0 + WAVE * (around * 2.0 + which * 3.0).sin());
+        let v = v - CURL * u * u.abs();
+        let round = THICK * 0.95;
+        let (a, b) = ((u - long * 0.5).abs() - long * 0.5 + round, v.abs() - THICK + round);
+        let d = (a.max(0.0).powi(2) + b.max(0.0).powi(2)).sqrt() + a.max(b).min(0.0) - round;
+        // Turning stretches space, the more the nearer the middle.
+        let reach = (out * out + up * up).sqrt().min(LONG * 1.1);
+        let turn = u.abs().min(long + 0.1).max(reach) / middle;
+        let bend = 2.0 * CURL * u.clamp(-long, long);
+        let swell = LONG * WAVE * 2.0 / middle;
+        let d = d / (1.0 + turn * turn + bend * bend + swell * swell).sqrt();
+        if d < least.0 {
+            least = (d, which, (u / long).clamp(0.0, 1.0));
+        }
     }
     least
+}
+
+fn far(p: V) -> f32 {
+    sheet(p).0 * 0.8
+}
+
+fn mix(a: V, b: V, t: f32) -> V {
+    let t = t.clamp(0.0, 1.0);
+    a * (1.0 - t) + b * t
 }
 
 fn normal(p: V) -> V {
@@ -83,13 +105,13 @@ fn lit(from: V, to: V, soft: f32) -> f32 {
     odd = (odd ^ odd >> 13).wrapping_mul(0xc2b2_ae35);
     let odd = (odd >> 16) as f32 / 65536.0;
     let (mut at, mut light) = (0.02 + 0.03 * odd, 1.0f32);
-    for _ in 0..260 {
+    for _ in 0..240 {
         let d = far(from + way * at);
         light = light.min(0.5 + 0.5 * soft * d / at);
         if light <= 0.0 {
             return 0.0;
         }
-        at += (d.abs() * (0.25 + 0.2 * odd)).clamp(0.008, 0.16);
+        at += (d.abs() * (0.25 + 0.2 * odd)).clamp(0.007, 0.25);
         if at >= end {
             break;
         }
@@ -110,62 +132,65 @@ fn open(p: V, n: V) -> f32 {
 }
 
 fn behind(x: f32, y: f32) -> V {
-    let glow = (-((x - 0.15).powi(2) * 0.9 + (y + 0.05).powi(2) * 1.6)).exp();
-    let top = (0.5 + 0.5 * y).clamp(0.0, 1.0);
-    V(0.006, 0.005, 0.022) + V(0.008, 0.007, 0.034) * top + V(0.030, 0.008, 0.050) * glow
+    let glow = (-((x - 0.1).powi(2) * 0.55 + (y + 0.25).powi(2) * 0.9)).exp();
+    mix(V(0.005, 0.004, 0.018), V(0.010, 0.009, 0.045), 0.5 + 0.5 * y) + V(0.03, 0.01, 0.06) * glow
 }
 
 fn see(x: f32, y: f32) -> V {
-    let eye = V(-1.5, -1.7, 6.3);
-    let front = (V(0.12, 0.05, 0.0) - eye).unit();
+    let (bx, by) = (x, y);
+    // Only the bottom is cut off.
+    let (x, y) = (x + 0.1, y + 0.45);
+    let (rs, rc) = (-0.5f32).sin_cos();
+    let (x, y) = (x * rc - y * rs, x * rs + y * rc);
+    let eye = V(0.8, -2.6, 5.9);
+    let front = (eye * -1.0).unit();
     let right = V(-front.2, 0.0, front.0).unit();
     let up = V(
         right.1 * front.2 - right.2 * front.1,
         right.2 * front.0 - right.0 * front.2,
         right.0 * front.1 - right.1 * front.0,
     );
-    let way = (front * 2.75 + right * (x + 0.10) + up * (y - 0.16)).unit();
-    let mut at = 2.5;
-    let mut hit = false;
-    for _ in 0..220 {
+    let way = (front * 3.2 + right * x + up * y).unit();
+    let mut at = eye.len() - 4.2;
+    // Rays along an edge need many steps.
+    for _ in 0..3000 {
         let d = far(eye + way * at);
-        if d < 0.0007 {
-            hit = true;
+        if d < 0.0004 {
             break;
         }
-        at += d * 0.55;
-        if at > 12.0 {
-            break;
+        at += d * 0.8;
+        if at > eye.len() + 4.5 {
+            return behind(bx, by);
         }
-    }
-    if !hit {
-        return behind(x, y);
     }
     let p = eye + way * at;
     let n = normal(p);
-    let skin = V(0.27, 0.235, 0.78);
+    let (_, which, outer) = sheet(p);
+    let along = 0.5 + 0.5 * (p.1.atan2(p.0) + which * 2.0).sin();
+    let skin = mix(
+        mix(V(0.16, 0.14, 0.80), V(0.40, 0.17, 0.85), along),
+        V(0.90, 0.20, 0.50),
+        (1.0 - outer) * 0.55 + which * 0.25,
+    );
     let open = open(p, n);
     let start = p + n * 0.012;
     // A large cool lamp at the upper left, and a faint one from the right.
     let lamp = V(-4.5, 5.5, 5.0);
     let to = (lamp - p).unit();
     let key = (0.35 + 0.65 * n.dot(to)).max(0.0) * lit(start, lamp, 5.0);
-    let mut light = V(1.05, 1.02, 1.25) * (key * 0.50);
+    let mut light = V(1.05, 1.02, 1.25) * key;
     let side = V(6.0, -1.5, 2.5);
-    light = light + V(0.24, 0.10, 0.55) * ((0.3 + 0.7 * n.dot((side - p).unit())).max(0.0) * 0.55);
-    light = light + V(0.10, 0.08, 0.28) * (0.55 + 0.45 * n.1) * open;
+    light = light + V(0.13, 0.06, 0.34) * ((0.3 + 0.7 * n.dot((side - p).unit())).max(0.0) * 0.55);
+    light = light + V(0.13, 0.11, 0.32) * (0.55 + 0.45 * n.1) * open;
     // The warm one in the middle.
-    let mut warm = V(0.0, 0.0, 0.0);
-    for (place, power, tone) in [
-        (V(0.05, -0.10, -0.05), 2.1, V(1.0, 0.25, 0.13)),
-        (V(0.55, -0.95, -0.55), 2.2, V(1.0, 0.13, 0.32)),
-    ] {
-        let way = place - p;
-        let far2 = way.dot(way);
-        let facing = (0.28 + 0.72 * n.dot(way.unit())).max(0.0);
-        warm = warm + tone * (power * facing * lit(start, place, 4.0) / (0.24 + far2 * 0.75));
-    }
-    let mut color = skin.tint(light) * (0.35 + 0.65 * open) + V(1.0, 0.62, 0.62).tint(warm) * (0.45 + 0.55 * open);
+    let place = V(0.1, -0.1, 0.0);
+    let way_in = place - p;
+    let facing = (0.28 + 0.72 * n.dot(way_in.unit())).max(0.0);
+    let warm = facing * lit(start, place, 4.0) / (0.12 + way_in.dot(way_in) * 1.5);
+    let mut color = skin.tint(light) * (0.35 + 0.65 * open) + V(1.0, 0.125, 0.075) * (warm * (0.45 + 0.55 * open));
+    // Some of the light comes through.
+    let through = (-n.dot(to)).max(0.0).powi(2) * open;
+    color = color + skin.tint(V(0.9, 0.8, 1.1)) * (through * 0.5);
     // A soft shine, and light along the edges.
     let half = (to - way).unit();
     color = color + V(0.9, 0.88, 1.0) * (n.dot(half).max(0.0).powi(28) * 0.16 * key);
@@ -174,7 +199,7 @@ fn see(x: f32, y: f32) -> V {
 }
 
 fn curve(v: f32) -> f32 {
-    let v = v.max(0.0) * 1.12;
+    let v = v.max(0.0) * 0.92;
     let v = (v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14);
     v.clamp(0.0, 1.0).powf(1.0 / 2.2)
 }
