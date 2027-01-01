@@ -101,7 +101,7 @@ checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 
 [[package]]
 name = "anytux-agent"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "anyhow",
  "anytux-proto",
@@ -118,7 +118,7 @@ dependencies = [
 
 [[package]]
 name = "anytux-driver"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "anytux-sys",
  "anytux-video",
@@ -127,7 +127,7 @@ dependencies = [
 
 [[package]]
 name = "anytux-for-hyprland"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "anytux-sys",
  "libc",
@@ -135,7 +135,7 @@ dependencies = [
 
 [[package]]
 name = "anytux-for-programs"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "anytux-sys",
  "libc",
@@ -143,7 +143,7 @@ dependencies = [
 
 [[package]]
 name = "anytux-host"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "anyhow",
  "anytux-proto",
@@ -154,7 +154,7 @@ dependencies = [
 
 [[package]]
 name = "anytux-launcher"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "anyhow",
  "anytux-host",
@@ -165,14 +165,14 @@ dependencies = [
 
 [[package]]
 name = "anytux-proto"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "snow",
 ]
 
 [[package]]
 name = "anytux-session"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "anyhow",
  "libc",
@@ -180,11 +180,11 @@ dependencies = [
 
 [[package]]
 name = "anytux-sys"
-version = "1.1.0"
+version = "1.1.1"
 
 [[package]]
 name = "anytux-video"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "anytux-sys",
  "libc",
